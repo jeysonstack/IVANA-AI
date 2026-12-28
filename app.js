@@ -190,6 +190,14 @@ function renderMessages(){
  if(i===messages.length-1&&!generationActive){const again=document.createElement("button");again.type="button";again.className="quiet-button";again.textContent="Regenerate";again.addEventListener("click",regenerateLast);actions.append(again);}el.append(actions);}root.append(el);});root.scrollTop=root.scrollHeight;
 }
 function setGenerating(v){generationActive=v;$("chat-form").querySelector(".send-button").disabled=v;$("stop-generation").classList.toggle("hidden",!v);}
+function ensureCanvasResponse(){
+ const body=$("canvas-body");let node=$("canvas-live-response");
+ if(!node){node=document.createElement("div");node.id="canvas-live-response";node.className="canvas-live-response";node.contentEditable="false";const heading=document.createElement("strong");heading.textContent="IVANA's response";node.append(heading);const content=document.createElement("div");content.id="canvas-live-content";node.append(content);body.append(node);}
+ return $("canvas-live-content");
+}
+function appendCanvasFollowup(text){
+ const body=$("canvas-body"),section=document.createElement("div");section.className="canvas-followup";const label=document.createElement("strong");label.textContent="Follow-up";const content=document.createElement("p");content.textContent=text;section.append(label,content);const response=$("canvas-live-response");if(response)body.insertBefore(section,response);else body.append(section);
+}
 function speakAnswer(answer){if(!speakReplies||!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(answer);u.lang=navigator.language||"en-US";u.rate=replyRate;u.pitch=replyPitch;const vs=speechSynthesis.getVoices(),key=store.get("ivana.replyVoice","");u.voice=vs.find(v=>v.name+"|"+v.lang===key)||null;speechSynthesis.speak(u);}
 async function generateReply(){
  if(!aiEngine){$("ai-status").textContent="Enable on-device AI above to generate a reply. Your message is saved on this device.";return;}
@@ -197,7 +205,7 @@ async function generateReply(){
  try{
   const history=messages.filter(m=>!m.pending&&(m.role==="user"||m.role==="assistant")&&typeof(m.content??m.text)==="string").slice(-12).map(m=>({role:m.role,content:m.content??m.text}));
   const stream=await aiEngine.chat.completions.create({messages:[{role:"system",content:"You are IVANA, a helpful, careful personal assistant. Be clear, practical, respectful and concise. Do not claim to have performed actions you have not performed. If unsure, say so."},...history],temperature:0.7,max_tokens:512,stream:true});
-  let answer="";for await(const chunk of stream){if(stopRequested)break;answer+=chunk.choices?.[0]?.delta?.content||"";assistant.content=answer;if(!$("live-canvas").classList.contains("hidden")){$("canvas-body").textContent=answer;$("canvas-status").textContent="Live response · editable";}renderMessages();}
+  let answer="";for await(const chunk of stream){if(stopRequested)break;answer+=chunk.choices?.[0]?.delta?.content||"";assistant.content=answer;if(!$("live-canvas").classList.contains("hidden")){ensureCanvasResponse().textContent=answer;$("canvas-status").textContent="Live response · draft remains editable";}renderMessages();}
   if(stopRequested){assistant.content=answer?answer+"\n\n[Generation stopped]":"Generation stopped.";$("ai-status").textContent="Generation stopped.";}else if(!answer.trim()){assistant.content="I couldn't produce a response. Please try again.";$("ai-status").textContent="No response was returned. You can retry.";}else{$("ai-status").textContent="Reply generated locally on this device.";speakAnswer(answer);}
   delete assistant.pending;persistMessages();renderMessages();if(user&&cloudReady&&conversationId&&answer.trim()){try{await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:assistant.content});}catch(err){status("Reply generated, but cloud sync failed: "+err.message,true);}}
  }catch(err){messages.pop();persistMessages();renderMessages();$("ai-status").textContent="The local AI couldn't finish: "+(err?.message||"Please try again.");}finally{setGenerating(false);}
