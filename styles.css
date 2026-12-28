@@ -267,3 +267,60 @@ body{background:#212121;color:var(--text)}
  .composer{border-radius:22px}
  .account-panel:has(.account-form:not(.hidden)),.account-panel:has(.account-signed-in:not(.hidden)){right:10px;top:54px}
 }
+
+
+/* DARKO — Mavuno-inspired black, warm gold and dimensional surfaces */
+:root{
+ color-scheme:dark;
+ --bg:#090909;--panel:#151515;--panel2:#202020;--line:#34302a;
+ --text:#f5f1e8;--muted:#a69d8e;--accent:#d6aa4b;
+}
+body{background:radial-gradient(ellipse at 50% -15%,#3c2c12 0%,#17130d 24%,#090909 65%);color:#f5f1e8}
+.app-shell{grid-template-columns:250px minmax(0,1fr)}
+.sidebar{background:linear-gradient(165deg,#17140f,#0d0d0d 60%);border-right:1px solid #39301f}
+.brand{color:#f7e6bd;letter-spacing:.18em}
+.brand-mark{filter:none}
+.sidebar .eyebrow{color:#a78a50}
+.nav{color:#b8b0a2}
+.nav.active,.nav:hover{background:linear-gradient(110deg,#3b2d16,#211b11);color:#f8d98f;box-shadow:inset 3px 0 #d6aa4b}
+.sidebar-bottom{color:#8f8677}
+.main-panel{background:transparent}
+.topbar{background:rgba(9,9,9,.84);backdrop-filter:blur(14px);border-bottom:1px solid #29231a}
+.topbar h1{color:#f4dfae;letter-spacing:.03em}
+.topbar-brand .brand-mark{filter:none}
+.profile-button{background:linear-gradient(145deg,#252017,#14120e);border:1px solid #6b5227;color:#f1d18a}
+.welcome h2{color:#f7f1e5;text-shadow:0 2px 22px #d6aa4b30}
+.welcome .muted{color:#b8ad9b}
+.brand-byline{color:#d6aa4b}
+.orb{display:grid;width:82px;height:82px;border-radius:26px;place-items:center;background:radial-gradient(circle at 30% 22%,#fff1bf 0%,#d6aa4b 24%,#79501a 58%,#21170b 100%);border:1px solid #e4bd69;box-shadow:0 0 0 7px #d6aa4b0c,0 12px 38px #d6aa4b35,inset 0 2px 9px #fff5d255}
+.orb img{width:68%;height:68%;object-fit:contain;filter:brightness(0) invert(1);opacity:.96}
+.composer{background:linear-gradient(145deg,#1b1b1b,#111);border:1px solid #5c4826;box-shadow:0 15px 45px #0009,0 0 24px #d6aa4b0d}
+.composer:focus-within{border-color:#b78c3e;box-shadow:0 0 0 3px #d6aa4b18,0 15px 45px #0009}
+.composer textarea{color:#f8f2e8}
+.composer textarea::placeholder{color:#948a79}
+.send-button{background:linear-gradient(145deg,#f4d78e,#b77c22 75%,#825516);color:#171108;border:1px solid #eac46f;box-shadow:inset 0 1px 0 #fff8d6,0 4px 14px #b77c2233;font-weight:750}
+.send-button:hover{filter:brightness(1.08)}
+.icon-button,.quiet-button{background:#24211b;color:#e5c987;border:1px solid #393020}
+.message{background:transparent;border-bottom:1px solid #29251e}
+.message.user{background:linear-gradient(110deg,#211b11,#17130e);border:1px solid #4d3b1d;border-radius:17px}
+.speaker{color:#dfb75f}
+.message-content code,.message-content pre{background:#211c14;color:#f1d18a}
+.account-panel{background:#17140f;border-color:#4a3a20}
+.account-form input,.task-form input,.memory-input{background:#111;border-color:#4a3a20;color:#f5f1e8}
+.advanced-settings>summary{background:#17140f;border-color:#4a3a20;color:#c8ae76}
+.live-canvas{background:linear-gradient(160deg,#191610,#101010);border-color:#594522}
+.canvas-header{border-color:#44351d}
+.canvas-header strong,.canvas-body{color:#f1e8d5}
+.canvas-body{background:#0e0e0e;border-color:#3e321e}
+.canvas-kicker,.canvas-live-response>strong,.canvas-followup>strong{color:#d6aa4b}
+.canvas-followup{background:#211b11;color:#f1e8d5}
+.hint{color:#8f877a}
+@media(max-width:760px){
+ .app-shell{display:block}
+ .sidebar{background:#11100d;border-bottom:1px solid #3c301c}
+ .brand{color:#f5dfaa}
+ .sidebar .nav.active,.sidebar .nav:hover{box-shadow:inset 0 -2px #d6aa4b}
+ .topbar{background:rgba(9,9,9,.93)}
+ .welcome{padding-top:34px}
+ .composer-wrap{padding-bottom:12px}
+}
