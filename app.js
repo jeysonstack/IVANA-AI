@@ -125,8 +125,9 @@ $("task-form").addEventListener("submit", async e => {
 });
 $("save-memory").addEventListener("click", async () => {
   const content = $("memory-input").value.trim();
+  if (!content) { $("memory-status").textContent = "Write a note before saving."; return; }
   if (user && cloudReady) {
-    try { const result = await invoke({op:"memory_save",content}); memories = [result.memory]; $("memory-status").textContent = "Saved securely to your account."; }
+    try { await invoke({op:"memory_clear"}); const result = await invoke({op:"memory_save",content}); memories = [result.memory]; $("memory-status").textContent = "Saved securely to your account."; }
     catch (err) { $("memory-status").textContent = "Cloud save failed: " + err.message; }
   } else { store.set("ivana.note",content); $("memory-status").textContent = "Saved on this device. Sign in to sync it."; }
 });
