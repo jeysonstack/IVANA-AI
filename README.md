@@ -2,26 +2,26 @@
 
 IVANA is being built as a zero-cost, mobile-first personal assistant.
 
-## Current prototype
+## Implemented foundation
 - Responsive web interface for mobile and desktop.
-- Chat workspace with local browser storage (not yet connected to an AI model).
-- Task list saved on this device.
-- Private notes area saved on this device.
-- Optional browser speech-to-text input where supported.
+- Supabase email/password sign-up and sign-in.
+- Authenticated cloud sync for conversations, messages, tasks and a personal note.
+- IVANA data stored in the dedicated `ivana` schema with row-level security enabled; browser access is through an authenticated Edge Function, not direct table exposure.
+- Browser speech-to-text where supported.
 - Basic PWA/offline shell.
 
-## Important status
-This is the first foundation, not a finished AI assistant. No live AI model, user accounts, cloud sync, or custom voice is connected yet. Chat messages and notes are stored in the current browser's local storage. Clearing browser data can remove them. Avoid entering passwords or sensitive information.
-
-## Zero-cost direction
-Use open-source code and free tiers only. Do not add paid APIs, subscriptions, hosting plans, or usage-based services without explicit approval. The Supabase project currently linked to the account contains Mavuno Highlands tables and functions, so it must not be used for IVANA. Connect a separate IVANA-only Supabase project before adding cloud authentication or sync.
+## Current limitations
+- The AI response engine is not connected yet. The app can securely save messages, but it does not yet generate intelligent responses.
+- Speech output and custom voice are not connected.
+- Account email confirmation depends on the Supabase Auth project settings.
+- This project shares a Supabase project with Mavuno Highlands. IVANA uses its own schema and Edge Function; no Mavuno tables are modified by this application.
+- Use a genuinely free AI provider only after checking current limits and privacy terms. No paid APIs or subscriptions without approval.
 
 ## Run locally
-Open `index.html` in a browser, or serve this folder with any local static web server. For install/offline features, use HTTPS hosting or localhost.
+Serve this folder from localhost or HTTPS (for example, GitHub Pages once configured). The app uses the Supabase publishable key in the browser; this key is designed to be public. Never put a service-role or secret key in frontend files.
 
 ## Next milestones
-1. Connect a separate IVANA-only Supabase project with appropriate row-level security.
-2. Add authentication and cloud-synced conversations/tasks.
-3. Add an AI provider only after confirming a genuinely free option and its limits.
-4. Improve voice input and add speech output using supported device/browser features.
-5. Test installability, accessibility, and mobile layouts.
+1. Verify account creation, login, logout and per-user data isolation.
+2. Connect a no-cost AI inference option, subject to free-tier limits.
+3. Add speech output and improve voice interaction.
+4. Add automated tests, accessibility checks and production deployment.
