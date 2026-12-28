@@ -11,7 +11,7 @@ IVANA is being built as a zero-cost, mobile-first personal assistant.
 - Basic PWA/offline shell.
 
 ## Current limitations
-- The AI response engine is not connected yet. The app can securely save messages, but it does not yet generate intelligent responses.
+- Optional on-device AI chat is integrated using WebLLM and the Qwen2.5 0.5B instruct model. It requires a WebGPU-capable browser/device and a substantial one-time model download; performance and availability vary by device. The model is loaded only after the user taps “Enable on-device AI”. Inference runs in the browser; chat messages are not sent to an AI inference server.
 - Speech output and custom voice are not connected.
 - Account email confirmation depends on the Supabase Auth project settings.
 - This project shares a Supabase project with Mavuno Highlands. IVANA uses its own schema and Edge Function; no Mavuno tables are modified by this application.
@@ -21,7 +21,7 @@ IVANA is being built as a zero-cost, mobile-first personal assistant.
 Serve this folder from localhost or HTTPS (for example, GitHub Pages once configured). The app uses the Supabase publishable key in the browser; this key is designed to be public. Never put a service-role or secret key in frontend files.
 
 ## Next milestones
-1. Verify account creation, login, logout and per-user data isolation.
-2. Connect a no-cost AI inference option, subject to free-tier limits.
+1. Verify account creation, login, logout and per-user data isolation on the deployed site.
+2. Test on-device model loading and chat on a WebGPU-capable phone and desktop.
 3. Add speech output and improve voice interaction.
-4. Add automated tests, accessibility checks and production deployment.
+4. Add automated tests, accessibility checks and production hardening.
