@@ -183,7 +183,7 @@ function renderMarkdown(parent,value){
  if(inside){const pre=document.createElement("pre"),c=document.createElement("code");c.textContent=code.join("\n");pre.append(c);parent.append(pre);}fp();fl();
 }
 function renderMessages(){
- const root=$("messages");root.replaceChildren();const list=messages.length?messages:[{role:"assistant",content:"Hi! I'm IVANA. You can try me without creating an account. Enable on-device AI to generate replies; voice replies are optional."}];
+ const root=$("messages");root.replaceChildren();const list=messages;const welcome=document.querySelector(".welcome");if(welcome)welcome.classList.toggle("hidden",messages.length>0);const workspace=$("workspace");if(workspace)workspace.classList.toggle("has-canvas",!$("live-canvas").classList.contains("hidden"));
  list.forEach((item,i)=>{const el=document.createElement("article");el.className="message "+(item.role==="user"?"user":"assistant");const label=document.createElement("span");label.className="speaker";label.textContent=item.role==="user"?"YOU":"IVANA";const body=document.createElement("div");body.className="message-content";renderMarkdown(body,item.content??item.text);el.append(label,body);
  if(item.role==="assistant"&&messages.length&&!item.pending){const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.className="quiet-button";copy.textContent="Copy";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(String(item.content??item.text??""));status("Reply copied.");}catch{status("Copy isn't available in this browser.",true);}});actions.append(copy);
  if(i===messages.length-1&&!generationActive){const again=document.createElement("button");again.type="button";again.className="quiet-button";again.textContent="Regenerate";again.addEventListener("click",regenerateLast);actions.append(again);}el.append(actions);}root.append(el);});root.scrollTop=root.scrollHeight;
@@ -204,7 +204,33 @@ async function generateReply(){
 async function regenerateLast(){if(generationActive)return;if(!messages.some(m=>m.role==="user")){$("ai-status").textContent="There isn't a message to regenerate yet.";return;}while(messages.length&&messages[messages.length-1].role==="assistant")messages.pop();persistMessages();renderMessages();await generateReply();}
 $("stop-generation").addEventListener("click",()=>{stopRequested=true;try{aiEngine?.interruptGenerate?.();}catch{}$("ai-status").textContent="Stopping generation…";});
 $("export-chat").addEventListener("click",()=>{const data=messages.map(m=>(m.role==="user"?"You":"IVANA")+":\n"+String(m.content??m.text??"")).join("\n\n");const blob=new Blob([data],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ivana-conversation.txt";a.click();URL.revokeObjectURL(url);});
-$("chat-form").addEventListener("submit",async e=>{e.preventDefault();if(generationActive)return;const content=$("message-input").value.trim();if(!content)return;messages.push({role:"user",content});persistMessages();renderMessages();$("message-input").value="";
+
+function openLiveCanvas(prompt){
+ const text=String(prompt||"").trim(), lower=text.toLowerCase();
+ const wantsCanvas=/\b(write|draft|create|make|build|design|plan|organize|summari[sz]e|checklist|roadmap|tracker|dashboard|diagram|outline|template|proposal|report|schedule|compare)\b/.test(lower);
+ if(!wantsCanvas&&!$("live-canvas").dataset.active)return;
+ const panel=$("live-canvas"),body=$("canvas-body");
+ if(!panel.dataset.active){
+  panel.dataset.active="true";panel.classList.remove("hidden");
+  const kind=/checklist|steps|tasks/.test(lower)?"Checklist":/plan|roadmap|schedule/.test(lower)?"Plan":/diagram|flow/.test(lower)?"Visual breakdown":/dashboard|tracker/.test(lower)?"Working tracker":/report|proposal/.test(lower)?"Document":"Live document";
+  $("canvas-title").textContent=kind;
+  $("canvas-description").textContent="A working space alongside your chat. Edit this draft directly; your changes stay in this browser.";
+  body.textContent=kind+"\n\nYour request\n"+text+"\n\nWorking notes\nAdd, edit, and arrange your content here as you work with IVANA.";
+  $("canvas-status").textContent="Editable draft · stored in this session";
+ }else if(text){
+  const note="\n\nFollow-up\n"+text;
+  if(!body.textContent.includes(note.trim()))body.textContent+=note;
+  $("canvas-status").textContent="Updated with your latest direction";
+ }
+ panel.classList.remove("hidden");
+ const workspace=$("workspace");workspace.classList.add("has-canvas");
+}
+$("canvas-close").addEventListener("click",()=>{$("live-canvas").classList.add("hidden");delete $("live-canvas").dataset.active;$("workspace").classList.remove("has-canvas");});
+$("canvas-export").addEventListener("click",()=>{
+ const blob=new Blob([$("canvas-body").innerText],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="ivana-workspace.txt";a.click();URL.revokeObjectURL(url);
+});
+$("chat-form").addEventListener("submit",async e=>{e.preventDefault();if(generationActive)return;const content=$("message-input").value.trim();if(!content)return;messages.push({role:"user",content});openLiveCanvas(content);persistMessages();renderMessages();$("message-input").value="";
  if(user&&cloudReady&&conversationId){try{await invoke({op:"message_create",conversation_id:conversationId,role:"user",content});}catch(err){status("Your message is on this device, but sync failed: "+err.message,true);}}await generateReply();});
 $("task-form").addEventListener("submit", async e => {
   e.preventDefault(); if (!user || !cloudReady) { status("Sign in to use private tasks.", true); return; } const title = $("task-input").value.trim(); if (!title) return;
