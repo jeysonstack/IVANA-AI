@@ -14,6 +14,8 @@ function cleanMessages(value) {
 let ownerPanelOpen = false;
 let cloudReady = false;
 let aiEngine = null, aiLoading = false;
+let selectedProvider = store.get("darko.provider", "auto");
+let activeProvider = "none";
 let speakReplies = false;
 let replyVoice = null;
 let replyRate = Number(store.get("ivana.replyRate", 1)) || 1;
@@ -149,6 +151,8 @@ $("reply-rate").addEventListener("input", e => { replyRate = Number(e.target.val
 $("reply-pitch").addEventListener("input", e => { replyPitch = Number(e.target.value); store.set("ivana.replyPitch", replyPitch); });
 $("reply-voice").addEventListener("change", e => { const voices = speechSynthesis.getVoices(); replyVoice = voices[Number(e.target.value)] || null; store.set("ivana.replyVoice", replyVoice ? `${replyVoice.name}|${replyVoice.lang}` : ""); });
 $("speak-replies").addEventListener("change", e => { speakReplies = e.target.checked; if (!speakReplies && "speechSynthesis" in window) speechSynthesis.cancel(); });
+$("ai-provider").value = selectedProvider;
+$("ai-provider").addEventListener("change", e => { selectedProvider=e.target.value; store.set("darko.provider",selectedProvider); $("provider-status").textContent=selectedProvider==="auto"?"Auto mode chooses an available configured engine based on the question.":"Selected engine: "+selectedProvider+". Cloud engines require owner sign-in and server configuration."; });
 $("enable-ai").addEventListener("click", async () => {
   if (aiEngine || aiLoading) return;
   if (!navigator.gpu) {
@@ -204,30 +208,44 @@ function appendCanvasFollowup(text){
  const body=$("canvas-body"),section=document.createElement("div");section.className="canvas-followup";const label=document.createElement("strong");label.textContent="Follow-up";const content=document.createElement("p");content.textContent=text;section.append(label,content);const response=$("canvas-live-response");if(response)body.insertBefore(section,response);else body.append(section);
 }
 function speakAnswer(answer){if(!speakReplies||!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(answer);u.lang=navigator.language||"en-US";u.rate=replyRate;u.pitch=replyPitch;const vs=speechSynthesis.getVoices(),key=store.get("ivana.replyVoice","");u.voice=vs.find(v=>v.name+"|"+v.lang===key)||null;speechSynthesis.speak(u);}
+async function requestCloudReply(history, provider){
+ if(!supabase) throw new Error("The cloud service is still loading.");
+ if(!user) throw new Error("Sign in to use cloud AI engines. Guest chats can still use on-device AI.");
+ const {data,error}=await supabase.functions.invoke("darko-chat",{body:{provider,messages:history}});
+ if(error) throw error;
+ if(data?.error) throw new Error(data.error);
+ return data;
+}
 async function generateReply(){
- if(!aiEngine){
-  const latest=messages.slice().reverse().find(item=>item.role==="user");
-  const prompt=String(latest?.content??latest?.text??"").trim();
-  const isGreeting=/^(hi|hello|hey|hiya|good morning|good afternoon|good evening|howdy)[.!?,\s]*$/i.test(prompt);
-  const reply={
-   role:"assistant",
-   content:isGreeting
-    ? "Hi! I'm DARKO. How are you? What would you like to work on today?\n\nFor more detailed, open-ended answers, tap “Enable on-device AI” below to prepare the AI on this device."
-    : "I received your message, but my AI engine isn't running yet. Tap “Enable on-device AI” below to prepare it. The first setup requires a large download and a compatible device/browser."
-  };
-  messages.push(reply);persistMessages();renderMessages();
-  $("ai-status").textContent=isGreeting?"DARKO is ready to greet you. Enable on-device AI for full conversations.":"AI isn't enabled yet. Your message is saved on this device.";
-  if(user&&cloudReady&&conversationId){try{await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:reply.content});}catch(err){status("Reply shown, but cloud sync failed: "+err.message,true);}}
-  return;
- }
- setGenerating(true);stopRequested=false;$("ai-status").textContent="DARKO is thinking on this device…";const assistant={role:"assistant",content:"",pending:true};messages.push(assistant);renderMessages();
+ const history=messages.filter(m=>!m.pending&&(m.role==="user"||m.role==="assistant")&&typeof(m.content??m.text)==="string").slice(-12).map(m=>({role:m.role,content:m.content??m.text}));
+ setGenerating(true);stopRequested=false;
+ const assistant={role:"assistant",content:"",pending:true};messages.push(assistant);renderMessages();
  try{
-  const history=messages.filter(m=>!m.pending&&(m.role==="user"||m.role==="assistant")&&typeof(m.content??m.text)==="string").slice(-12).map(m=>({role:m.role,content:m.content??m.text}));
-  const stream=await aiEngine.chat.completions.create({messages:[{role:"system",content:"You are DARKO, a helpful, careful personal assistant. Be clear, practical, respectful and concise. Do not claim to have performed actions you have not performed. If unsure, say so."},...history],temperature:0.7,max_tokens:512,stream:true});
-  let answer="";for await(const chunk of stream){if(stopRequested)break;answer+=chunk.choices?.[0]?.delta?.content||"";assistant.content=answer;if(!$("live-canvas").classList.contains("hidden")){ensureCanvasResponse().textContent=answer;$("canvas-status").textContent="Live response · draft remains editable";}renderMessages();}
-  if(stopRequested){assistant.content=answer?answer+"\n\n[Generation stopped]":"Generation stopped.";$("ai-status").textContent="Generation stopped.";}else if(!answer.trim()){assistant.content="I couldn't produce a response. Please try again.";$("ai-status").textContent="No response was returned. You can retry.";}else{$("ai-status").textContent="Reply generated locally on this device.";speakAnswer(answer);}
-  delete assistant.pending;persistMessages();renderMessages();if(user&&cloudReady&&conversationId&&answer.trim()){try{await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:assistant.content});}catch(err){status("Reply generated, but cloud sync failed: "+err.message,true);}}
- }catch(err){messages.pop();persistMessages();renderMessages();$("ai-status").textContent="The local AI couldn't finish: "+(err?.message||"Please try again.");}finally{setGenerating(false);}
+  let answer="",providerLabel="";
+  if(selectedProvider==="local"){
+   if(!aiEngine) throw new Error("On-device AI is not ready. Tap Enable on-device AI first.");
+   const stream=await aiEngine.chat.completions.create({messages:[{role:"system",content:"You are DARKO, a helpful, careful personal assistant. Be clear, practical, respectful and concise."},...history],temperature:0.7,max_tokens:700,stream:true});
+   for await(const chunk of stream){if(stopRequested)break;answer+=chunk.choices?.[0]?.delta?.content||"";assistant.content=answer;renderMessages();}
+   providerLabel="On-device";
+  }else{
+   if(!user && !aiEngine) throw new Error("Cloud AI needs an owner sign-in. Guests can use on-device AI after enabling it.");
+   try{
+    const result=await requestCloudReply(history,selectedProvider);
+    answer=String(result.reply||"");providerLabel=result.providerLabel||result.provider||"Cloud AI";
+   }catch(cloudError){
+    if(selectedProvider==="auto"&&aiEngine){const stream=await aiEngine.chat.completions.create({messages:[{role:"system",content:"You are DARKO, a helpful, careful personal assistant."},...history],temperature:0.7,max_tokens:700,stream:true});for await(const chunk of stream){if(stopRequested)break;answer+=chunk.choices?.[0]?.delta?.content||"";assistant.content=answer;renderMessages();}providerLabel="On-device fallback";}
+    else throw cloudError;
+   }
+  }
+  if(stopRequested){assistant.content=answer?answer+"\n\n[Generation stopped]":"Generation stopped.";$("ai-status").textContent="Generation stopped.";}
+  else if(!answer.trim()){assistant.content="No response was returned. Please try again.";$("ai-status").textContent="No response was returned.";}
+  else{$("ai-status").textContent="Answered by "+providerLabel+".";speakAnswer(answer);}
+  activeProvider=providerLabel;$("provider-status").textContent="Last response: "+(providerLabel||"not available")+". Preference: "+selectedProvider+".";
+  delete assistant.pending;persistMessages();renderMessages();
+  if(user&&cloudReady&&conversationId&&answer.trim()){try{await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:assistant.content});}catch(err){status("Reply generated, but cloud sync failed: "+err.message,true);}}
+ }catch(err){
+  messages.pop();persistMessages();renderMessages();$("ai-status").textContent=err?.message||"The AI request could not be completed.";
+ }finally{setGenerating(false);}
 }
 async function regenerateLast(){if(generationActive)return;if(!messages.some(m=>m.role==="user")){$("ai-status").textContent="There isn't a message to regenerate yet.";return;}while(messages.length&&messages[messages.length-1].role==="assistant")messages.pop();persistMessages();renderMessages();await generateReply();}
 $("stop-generation").addEventListener("click",()=>{stopRequested=true;try{aiEngine?.interruptGenerate?.();}catch{}$("ai-status").textContent="Stopping generation…";});
