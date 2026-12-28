@@ -10,7 +10,7 @@ const store = {
 };
 let user = null, conversationId = null, messages = store.get("ivana.messages", []), tasks = store.get("ivana.tasks", []), memories = [];
 let cloudReady = false;
-let aiEngine = null, aiLoading = false;
+let aiEngine = null, aiLoading = false;\nlet speakReplies = false;
 const AI_MODEL = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
 
 function status(message, error = false) {
@@ -32,7 +32,7 @@ async function invoke(body) {
 function safeText(value) { return String(value ?? ""); }
 function renderMessages() {
   const root = $("messages"); root.replaceChildren();
-  const list = messages.length ? messages : [{role:"assistant",content:"Hi! I'm IVANA. Sign in to sync your workspace. The AI response engine is the next milestone."}];
+  const list = messages.length ? messages : [{role:"assistant",content:"Hi! I'm IVANA. Sign in to sync your workspace. Enable on-device AI to generate replies. Voice replies can also be switched on below."}];
   for (const item of list) {
     const el = document.createElement("div"); el.className = "message " + (item.role === "user" ? "user" : "assistant");
     const label = document.createElement("span"); label.className = "speaker"; label.textContent = item.role === "user" ? "YOU" : "IVANA";
@@ -109,7 +109,7 @@ document.querySelectorAll(".nav").forEach(button => button.addEventListener("cli
   $(button.dataset.view + "-view").classList.remove("hidden");
   $("view-title").textContent = button.querySelector("span").textContent;
 }));
-$("enable-ai").addEventListener("click", async () => {
+$("speak-replies").addEventListener("change", e => { speakReplies = e.target.checked; if (!speakReplies && "speechSynthesis" in window) speechSynthesis.cancel(); });\n$("enable-ai").addEventListener("click", async () => {
   if (aiEngine || aiLoading) return;
   if (!navigator.gpu) {
     $("ai-status").textContent = "This browser or device does not support WebGPU, which this local AI model needs.";
@@ -154,7 +154,7 @@ $("chat-form").addEventListener("submit", async e => {
       max_tokens: 512
     });
     const answer = result.choices?.[0]?.message?.content?.trim() || "I couldn't produce a response. Please try again.";
-    messages.push({role:"assistant",content:answer}); store.set("ivana.messages",messages); renderMessages();
+    messages.push({role:"assistant",content:answer}); store.set("ivana.messages",messages); renderMessages();\n    if (speakReplies && "speechSynthesis" in window) { speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(answer); utterance.lang = navigator.language || "en-US"; speechSynthesis.speak(utterance); }
     if (user && cloudReady && conversationId) {
       try { await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:answer}); }
       catch (err) { status("Reply generated, but cloud sync failed: " + err.message, true); }
