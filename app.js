@@ -41,6 +41,7 @@ function resetToGuest() {
   $("memory-input").value = ""; renderAccount(); renderMessages(); renderTasks();
 }
 $("owner-access").addEventListener("click", () => { ownerPanelOpen = true; renderAccount(); });
+$("owner-close").addEventListener("click", () => { ownerPanelOpen = false; renderAccount(); });
 async function invoke(body) {
   const { data, error } = await supabase.functions.invoke("ivana-sync", { body });
   if (error) throw error;
