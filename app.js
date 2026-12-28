@@ -10,6 +10,8 @@ const store = {
 };
 let user = null, conversationId = null, messages = store.get("ivana.messages", []), tasks = store.get("ivana.tasks", []), memories = [];
 let cloudReady = false;
+let aiEngine = null, aiLoading = false;
+const AI_MODEL = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
 
 function status(message, error = false) {
   const el = $("account-status");
@@ -107,6 +109,30 @@ document.querySelectorAll(".nav").forEach(button => button.addEventListener("cli
   $(button.dataset.view + "-view").classList.remove("hidden");
   $("view-title").textContent = button.querySelector("span").textContent;
 }));
+$("enable-ai").addEventListener("click", async () => {
+  if (aiEngine || aiLoading) return;
+  if (!navigator.gpu) {
+    $("ai-status").textContent = "This browser or device does not support WebGPU, which this local AI model needs.";
+    return;
+  }
+  aiLoading = true; $("enable-ai").disabled = true;
+  $("ai-status").textContent = "Preparing the on-device AI. The first download is large and may use significant data and device memory.";
+  try {
+    const webllm = await import("https://esm.run/@mlc-ai/web-llm");
+    aiEngine = await webllm.CreateMLCEngine(AI_MODEL, {
+      initProgressCallback: progress => {
+        const percent = Number.isFinite(progress?.progress) ? Math.round(progress.progress * 100) : null;
+        $("ai-status").textContent = percent === null ? (progress?.text || "Downloading and preparing the AI model…") : "Preparing local AI: " + percent + "%";
+      }
+    });
+    $("ai-status").textContent = "On-device AI is ready. Your messages are processed on this device.";
+    $("enable-ai").textContent = "AI ready";
+  } catch (err) {
+    aiEngine = null;
+    $("ai-status").textContent = "Could not start local AI: " + (err?.message || "This device may not have enough supported memory or graphics capability.");
+    $("enable-ai").disabled = false;
+  } finally { aiLoading = false; }
+});
 $("chat-form").addEventListener("submit", async e => {
   e.preventDefault(); const content = $("message-input").value.trim(); if (!content) return;
   const item = {role:"user",content}; messages.push(item); store.set("ivana.messages",messages); renderMessages(); $("message-input").value = "";
@@ -114,8 +140,29 @@ $("chat-form").addEventListener("submit", async e => {
     try { await invoke({op:"message_create",conversation_id:conversationId,role:"user",content}); }
     catch (err) { status("Your message is on this device, but sync failed: " + err.message, true); }
   }
-  messages.push({role:"assistant",content:"I’ve saved your message. My live AI response engine is not connected yet; that is the next build milestone."});
-  store.set("ivana.messages",messages); renderMessages();
+  if (!aiEngine) {
+    $("ai-status").textContent = "Your message is saved. Enable on-device AI above to generate a reply.";
+    return;
+  }
+  const submit = $("chat-form").querySelector(".send-button"); submit.disabled = true;
+  $("ai-status").textContent = "IVANA is thinking on this device…";
+  try {
+    const history = messages.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof (m.content ?? m.text) === "string").slice(-12).map(m => ({role:m.role,content:m.content ?? m.text}));
+    const result = await aiEngine.chat.completions.create({
+      messages: [{role:"system",content:"You are IVANA, a helpful, careful personal assistant. Be clear, practical, respectful and concise. Do not claim to have performed actions you have not performed. If unsure, say so."}, ...history],
+      temperature: 0.7,
+      max_tokens: 512
+    });
+    const answer = result.choices?.[0]?.message?.content?.trim() || "I couldn't produce a response. Please try again.";
+    messages.push({role:"assistant",content:answer}); store.set("ivana.messages",messages); renderMessages();
+    if (user && cloudReady && conversationId) {
+      try { await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:answer}); }
+      catch (err) { status("Reply generated, but cloud sync failed: " + err.message, true); }
+    }
+    $("ai-status").textContent = "Reply generated locally on this device.";
+  } catch (err) {
+    $("ai-status").textContent = "The local AI could not answer: " + (err?.message || "Please try again.");
+  } finally { submit.disabled = false; }
 });
 $("task-form").addEventListener("submit", async e => {
   e.preventDefault(); const title = $("task-input").value.trim(); if (!title) return;
