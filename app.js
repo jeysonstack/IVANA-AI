@@ -1,8 +1,6 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
-
 const SUPABASE_URL = "https://earsrcqdgvrmhuakemfb.supabase.co";
 const SUPABASE_KEY = "sb_publishable_QRnsMY2bca90BE6-xU3Dew_3UGj3Q2_";
-const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+let supabase = null;
 const $ = (id) => document.getElementById(id);
 const store = {
   get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
@@ -112,7 +110,6 @@ $("auth-mode").addEventListener("click", () => {
   $("auth-mode").textContent = signup ? "Already have an account? Sign in" : "New to IVANA? Create account";
 });
 $("sign-out").addEventListener("click", async () => { await supabase.auth.signOut(); user = null; conversationId = null; renderAccount(); status("Signed out."); });
-supabase.auth.onAuthStateChange((_event, session) => { user = session?.user || null; renderAccount(); });
 document.querySelectorAll(".nav").forEach(button => button.addEventListener("click", () => {
   document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b === button));
   document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
@@ -205,4 +202,14 @@ $("voice-button").addEventListener("click", () => {
   rec.onerror = () => { $("memory-status").textContent = "Voice input couldn't start. Check microphone permission."; }; rec.start();
 });
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
-renderMessages(); renderTasks(); renderAccount(); refreshSession();
+renderMessages(); renderTasks(); renderAccount();
+(async function initializeSupabase() {
+  try {
+    const module = await import("https://esm.sh/@supabase/supabase-js@2.57.4");
+    supabase = module.createClient(SUPABASE_URL, SUPABASE_KEY);
+    supabase.auth.onAuthStateChange((_event, session) => { user = session?.user || null; renderAccount(); });
+    await refreshSession();
+  } catch (err) {
+    status("IVANA could not load its account service. Check your internet connection, then reload. " + (err?.message || ""), true);
+  }
+})();
