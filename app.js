@@ -153,6 +153,26 @@ $("reply-voice").addEventListener("change", e => { const voices = speechSynthesi
 $("speak-replies").addEventListener("change", e => { speakReplies = e.target.checked; if (!speakReplies && "speechSynthesis" in window) speechSynthesis.cancel(); });
 $("ai-provider").value = selectedProvider;
 $("ai-provider").addEventListener("change", e => { selectedProvider=e.target.value; store.set("darko.provider",selectedProvider); $("provider-status").textContent=selectedProvider==="auto"?"Auto mode chooses an available configured engine based on the question.":"Selected engine: "+selectedProvider+". Cloud engines require owner sign-in and server configuration."; });
+$("check-provider-status").addEventListener("click", async () => {
+ const button=$("check-provider-status"), panel=$("provider-health");
+ if(!supabase){panel.textContent="Account service is still loading.";return;}
+ if(!user){panel.textContent="Sign in to the owner account to check cloud engine configuration. Guest mode remains available for on-device AI.";return;}
+ button.disabled=true;panel.textContent="Checking secure server configuration…";
+ try{
+  const {data,error}=await supabase.functions.invoke("darko-chat",{body:{action:"status"}});
+  if(error)throw error;if(data?.error)throw new Error(data.error);
+  const labels={openai:"OpenAI",claude:"Claude",gemini:"Gemini",deepseek:"DeepSeek"};
+  panel.replaceChildren();
+  Object.entries(labels).forEach(([key,label])=>{
+   const line=document.createElement("p");line.className="provider-health-row";
+   const name=document.createElement("strong");name.textContent=label;
+   const state=document.createElement("span");state.textContent=data.providers?.[key]?"Configured — not live-tested":"Not configured";
+   state.dataset.state=data.providers?.[key]?"ready":"missing";line.append(name,state);panel.append(line);
+  });
+  const note=document.createElement("p");note.className="provider-health-note";note.textContent="This checks whether a server credential is present. It does not send a test prompt or confirm the provider is responding.";panel.append(note);
+ }catch(err){panel.textContent="Could not check engine configuration: "+(err.message||"Please try again.");}
+ finally{button.disabled=false;}
+});
 $("enable-ai").addEventListener("click", async () => {
   if (aiEngine || aiLoading) return;
   if (!navigator.gpu) {
