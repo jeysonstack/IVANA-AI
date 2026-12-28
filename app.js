@@ -163,7 +163,7 @@ $("chat-form").addEventListener("submit", async e => {
     catch (err) { status("Your message is on this device, but sync failed: " + err.message, true); }
   }
   if (!aiEngine) {
-    $("ai-status").textContent = "Your message is saved. Enable on-device AI above to generate a reply.";
+    $("ai-status").textContent = user && cloudReady ? "Your message is saved to your private account. Enable on-device AI above to generate a reply." : "Your message is only in this temporary guest session. Enable on-device AI above to generate a reply.";
     return;
   }
   const submit = $("chat-form").querySelector(".send-button"); submit.disabled = true;
