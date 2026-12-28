@@ -133,3 +133,14 @@ body{background:radial-gradient(ellipse at 50% 0%,#f0eaf7 0%,#f7f5f2 46%,#f7f5f2
  .live-canvas{padding:14px;border-radius:18px}
  .canvas-body{min-height:250px}
 }
+
+
+/* Account popover and owner-only navigation */
+.main-panel{position:relative}
+.account-panel:has(.account-form:not(.hidden)),.account-panel:has(.account-signed-in:not(.hidden)){display:block!important;position:absolute;right:clamp(12px,4vw,58px);top:66px;z-index:20;width:min(420px,calc(100vw - 28px));margin:0;box-shadow:0 18px 55px #44335420}
+.topbar-actions .topbar-tool{font-size:12px;padding:7px 10px;margin:0;background:transparent}
+#chat-view.chat-empty .chat-toolbar{display:none}
+#chat-view.chat-empty .voice-controls{display:none}
+#chat-view.chat-empty .ai-tools{gap:6px}
+#chat-view.chat-empty #enable-ai{font-size:11px;padding:6px 10px;background:transparent;color:#9b8da5}
+#chat-view.chat-empty #ai-status{font-size:10px;color:#aaa2ad}
