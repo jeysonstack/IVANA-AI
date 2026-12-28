@@ -6,7 +6,8 @@ const store = {
   get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 };
-let user = null, conversationId = null, messages = store.get("ivana.messages", []), tasks = store.get("ivana.tasks", []), memories = [];
+let user = null, conversationId = null, messages = [], tasks = [], memories = [];
+let ownerPanelOpen = false;
 let cloudReady = false;
 let aiEngine = null, aiLoading = false;
 let speakReplies = false;
@@ -26,11 +27,20 @@ function status(message, error = false) {
   if (el) { el.textContent = message; el.dataset.error = String(error); }
 }
 function renderAccount() {
-  $("account-form").classList.toggle("hidden", !!user);
+  $("guest-panel").classList.toggle("hidden", !!user || ownerPanelOpen);
+  $("account-form").classList.toggle("hidden", !!user || !ownerPanelOpen);
   $("account-signed-in").classList.toggle("hidden", !user);
+  document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !user));
   $("account-email").textContent = user?.email || "";
-  $("account-status").textContent = user ? "Your account is connected. Your IVANA data syncs to your account." : "Sign in to sync your IVANA data across devices.";
+  $("account-status").textContent = user ? "Owner account connected. Private data syncs to this account." : ownerPanelOpen ? "Owner sign-in is optional. Close this panel to continue as a guest." : "Guest mode is active. Sign in only to access your private workspace.";
 }
+function persistMessages() { if (user) store.set(`ivana.owner.${user.id}.messages`, messages); }
+function persistTasks() { if (user) store.set(`ivana.owner.${user.id}.tasks`, tasks); }
+function resetToGuest() {
+  user = null; cloudReady = false; conversationId = null; messages = []; tasks = []; memories = []; ownerPanelOpen = false;
+  $("memory-input").value = ""; renderAccount(); renderMessages(); renderTasks();
+}
+$("owner-access").addEventListener("click", () => { ownerPanelOpen = true; renderAccount(); });
 async function invoke(body) {
   const { data, error } = await supabase.functions.invoke("ivana-sync", { body });
   if (error) throw error;
@@ -40,7 +50,7 @@ async function invoke(body) {
 function safeText(value) { return String(value ?? ""); }
 function renderMessages() {
   const root = $("messages"); root.replaceChildren();
-  const list = messages.length ? messages : [{role:"assistant",content:"Hi! I'm IVANA. Sign in to sync your workspace. Enable on-device AI to generate replies. Voice replies can also be switched on below."}];
+  const list = messages.length ? messages : [{role:"assistant",content:"Hi! I'm IVANA. You can try me without creating an account. Enable on-device AI to generate replies; voice replies are optional."}];
   for (const item of list) {
     const el = document.createElement("div"); el.className = "message " + (item.role === "user" ? "user" : "assistant");
     const label = document.createElement("span"); label.className = "speaker"; label.textContent = item.role === "user" ? "YOU" : "IVANA";
@@ -55,13 +65,13 @@ function renderTasks() {
     const li = document.createElement("li"), check = document.createElement("input");
     check.type = "checkbox"; check.checked = task.status === "done" || task.done === true;
     check.addEventListener("change", async () => {
-      task.status = check.checked ? "done" : "open"; task.done = check.checked; store.set("ivana.tasks", tasks); renderTasks();
+      task.status = check.checked ? "done" : "open"; task.done = check.checked; persistTasks(); renderTasks();
       if (user && task.id) try { await invoke({op:"task_update",id:task.id,status:task.status}); } catch (e) { status("Task sync failed: " + e.message, true); }
     });
     const span = document.createElement("span"); span.textContent = task.title ?? task.text ?? ""; if (check.checked) span.className = "done";
     const remove = document.createElement("button"); remove.className = "quiet-button"; remove.textContent = "Remove";
     remove.addEventListener("click", async () => {
-      tasks.splice(index, 1); store.set("ivana.tasks", tasks); renderTasks();
+      tasks.splice(index, 1); persistTasks(); renderTasks();
       if (user && task.id) try { await invoke({op:"task_delete",id:task.id}); } catch (e) { status("Task delete failed: " + e.message, true); }
     });
     li.append(check, span, remove); root.append(li);
@@ -73,7 +83,7 @@ async function loadCloud() {
   const conversations = data.conversations || [];
   if (conversations.length) conversationId = conversations[0].id;
   else conversationId = (await invoke({op:"conversation_create",title:"My first conversation"})).conversation.id;
-  store.set("ivana.messages", messages); store.set("ivana.tasks", tasks);
+  persistMessages(); persistTasks();
   $("memory-input").value = memories[0]?.content || "";
   cloudReady = true; renderMessages(); renderTasks();
 }
@@ -83,10 +93,11 @@ async function refreshSession() {
   if (user) {
     try { await loadCloud(); status("Connected and synced."); }
     catch (e) { status("Signed in, but cloud sync needs attention: " + e.message, true); }
-  } else { cloudReady = false; renderMessages(); renderTasks(); }
+  } else { resetToGuest(); }
 }
 $("account-form").addEventListener("submit", async e => {
   e.preventDefault();
+  if (!supabase) { status("Account service is still loading. Please try again in a moment.", true); return; }
   const email = $("auth-email").value.trim(), password = $("auth-password").value;
   const action = $("auth-action").value; $("auth-submit").disabled = true;
   try {
@@ -109,7 +120,7 @@ $("auth-mode").addEventListener("click", () => {
   $("auth-submit").textContent = signup ? "Create account" : "Sign in";
   $("auth-mode").textContent = signup ? "Already have an account? Sign in" : "New to IVANA? Create account";
 });
-$("sign-out").addEventListener("click", async () => { await supabase.auth.signOut(); user = null; conversationId = null; renderAccount(); status("Signed out."); });
+$("sign-out").addEventListener("click", async () => { if (supabase) await supabase.auth.signOut(); resetToGuest(); status("Signed out. You are now using guest mode."); });
 document.querySelectorAll(".nav").forEach(button => button.addEventListener("click", () => {
   document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b === button));
   document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
@@ -145,7 +156,7 @@ $("enable-ai").addEventListener("click", async () => {
 });
 $("chat-form").addEventListener("submit", async e => {
   e.preventDefault(); const content = $("message-input").value.trim(); if (!content) return;
-  const item = {role:"user",content}; messages.push(item); store.set("ivana.messages",messages); renderMessages(); $("message-input").value = "";
+  const item = {role:"user",content}; messages.push(item); persistMessages(); renderMessages(); $("message-input").value = "";
   if (user && cloudReady && conversationId) {
     try { await invoke({op:"message_create",conversation_id:conversationId,role:"user",content}); }
     catch (err) { status("Your message is on this device, but sync failed: " + err.message, true); }
@@ -164,7 +175,7 @@ $("chat-form").addEventListener("submit", async e => {
       max_tokens: 512
     });
     const answer = result.choices?.[0]?.message?.content?.trim() || "I couldn't produce a response. Please try again.";
-    messages.push({role:"assistant",content:answer}); store.set("ivana.messages",messages); renderMessages();
+    messages.push({role:"assistant",content:answer}); persistMessages(); renderMessages();
     if (speakReplies && "speechSynthesis" in window) { speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(answer); utterance.lang = navigator.language || "en-US"; const voices = speechSynthesis.getVoices(); const voiceKey = store.get("ivana.replyVoice", ""); utterance.voice = voices.find(v => `${v.name}|${v.lang}` === voiceKey) || null; speechSynthesis.speak(utterance); }
     if (user && cloudReady && conversationId) {
       try { await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:answer}); }
@@ -176,21 +187,23 @@ $("chat-form").addEventListener("submit", async e => {
   } finally { submit.disabled = false; }
 });
 $("task-form").addEventListener("submit", async e => {
-  e.preventDefault(); const title = $("task-input").value.trim(); if (!title) return;
+  e.preventDefault(); if (!user || !cloudReady) { status("Sign in to use private tasks.", true); return; } const title = $("task-input").value.trim(); if (!title) return;
   let task = {title,status:"open",done:false};
   if (user && cloudReady) try { const result = await invoke({op:"task_create",title}); task = result.task; } catch (err) { status("Task saved locally; cloud sync failed: " + err.message, true); }
-  tasks.push(task); store.set("ivana.tasks",tasks); $("task-input").value = ""; renderTasks();
+  tasks.push(task); persistTasks(); $("task-input").value = ""; renderTasks();
 });
 $("save-memory").addEventListener("click", async () => {
   const content = $("memory-input").value.trim();
+  if (!user || !cloudReady) { $("memory-status").textContent = "Sign in to use private notes."; return; }
   if (!content) { $("memory-status").textContent = "Write a note before saving."; return; }
   if (user && cloudReady) {
     try { await invoke({op:"memory_clear"}); const result = await invoke({op:"memory_save",content}); memories = [result.memory]; $("memory-status").textContent = "Saved securely to your account."; }
     catch (err) { $("memory-status").textContent = "Cloud save failed: " + err.message; }
-  } else { store.set("ivana.note",content); $("memory-status").textContent = "Saved on this device. Sign in to sync it."; }
+  }
 });
 $("clear-memory").addEventListener("click", async () => {
-  $("memory-input").value = ""; store.set("ivana.note","");
+  if (!user || !cloudReady) { $("memory-status").textContent = "Sign in to manage private notes."; return; }
+  $("memory-input").value = "";
   if (user && cloudReady) try { await invoke({op:"memory_clear"}); memories=[]; } catch (err) { $("memory-status").textContent = "Could not clear cloud note: " + err.message; return; }
   $("memory-status").textContent = "Note cleared.";
 });
@@ -207,7 +220,7 @@ renderMessages(); renderTasks(); renderAccount();
   try {
     const module = await import("https://esm.sh/@supabase/supabase-js@2.57.4");
     supabase = module.createClient(SUPABASE_URL, SUPABASE_KEY);
-    supabase.auth.onAuthStateChange((_event, session) => { user = session?.user || null; renderAccount(); });
+    supabase.auth.onAuthStateChange((_event, session) => { if (session?.user) { user = session.user; renderAccount(); } else if (user) { resetToGuest(); } });
     await refreshSession();
   } catch (err) {
     status("IVANA could not load its account service. Check your internet connection, then reload. " + (err?.message || ""), true);
