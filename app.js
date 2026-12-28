@@ -63,10 +63,10 @@ async function invoke(body) {
 function safeText(value) { return String(value ?? ""); }
 function renderMessages() {
   const root = $("messages"); root.replaceChildren();
-  const list = messages.length ? messages : [{role:"assistant",content:"Hi! I'm IVANA. You can try me without creating an account. Enable on-device AI to generate replies; voice replies are optional."}];
+  const list = messages.length ? messages : [{role:"assistant",content:"Hi! I'm DARKO. You can try me without creating an account. Enable on-device AI to generate replies; voice replies are optional."}];
   for (const item of list) {
     const el = document.createElement("div"); el.className = "message " + (item.role === "user" ? "user" : "assistant");
-    const label = document.createElement("span"); label.className = "speaker"; label.textContent = item.role === "user" ? "YOU" : "IVANA";
+    const label = document.createElement("span"); label.className = "speaker"; label.textContent = item.role === "user" ? "YOU" : "DARKO";
     const p = document.createElement("p"); p.textContent = safeText(item.content ?? item.text);
     el.append(label, p); root.append(el);
   }
@@ -133,7 +133,7 @@ $("auth-mode").addEventListener("click", () => {
   const signup = $("auth-action").value !== "signup";
   $("auth-action").value = signup ? "signup" : "signin";
   $("auth-submit").textContent = signup ? "Create account" : "Sign in";
-  $("auth-mode").textContent = signup ? "Already have an account? Sign in" : "New to IVANA? Create account";
+  $("auth-mode").textContent = signup ? "Already have an account? Sign in" : "New to DARKO? Create account";
 });
 $("sign-out").addEventListener("click", async () => { if (supabase) await supabase.auth.signOut(); resetToGuest(); status("Signed out. You are now using guest mode."); });
 document.querySelectorAll(".nav").forEach(button => button.addEventListener("click", () => {
@@ -189,15 +189,15 @@ function renderMarkdown(parent,value){
  if(inside){const pre=document.createElement("pre"),c=document.createElement("code");c.textContent=code.join("\n");pre.append(c);parent.append(pre);}fp();fl();
 }
 function renderMessages(){
- const root=$("messages");root.replaceChildren();const list=messages;const welcome=document.querySelector(".welcome");if(welcome)welcome.classList.toggle("hidden",messages.length>0);const workspace=$("workspace");if(workspace)workspace.classList.toggle("has-canvas",!$("live-canvas").classList.contains("hidden"));const chatView=$("chat-view");if(chatView)chatView.classList.toggle("chat-empty",messages.length===0);
- list.forEach((item,i)=>{const el=document.createElement("article");el.className="message "+(item.role==="user"?"user":"assistant");const label=document.createElement("span");label.className="speaker";label.textContent=item.role==="user"?"YOU":"IVANA";const body=document.createElement("div");body.className="message-content";renderMarkdown(body,item.content??item.text);el.append(label,body);
+ const root=$("messages");root.replaceChildren();const list=messages;const welcome=document.querySelector(".welcome");if(welcome)welcome.classList.toggle("hidden",messages.length>0);root.classList.toggle("has-messages",messages.length>0);const workspace=$("workspace");if(workspace)workspace.classList.toggle("has-canvas",!$("live-canvas").classList.contains("hidden"));const chatView=$("chat-view");if(chatView)chatView.classList.toggle("chat-empty",messages.length===0);
+ list.forEach((item,i)=>{const el=document.createElement("article");el.className="message "+(item.role==="user"?"user":"assistant");const label=document.createElement("span");label.className="speaker";label.textContent=item.role==="user"?"YOU":"DARKO";const body=document.createElement("div");body.className="message-content";renderMarkdown(body,item.content??item.text);el.append(label,body);
  if(item.role==="assistant"&&messages.length&&!item.pending){const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.className="quiet-button";copy.textContent="Copy";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(String(item.content??item.text??""));status("Reply copied.");}catch{status("Copy isn't available in this browser.",true);}});actions.append(copy);
  if(i===messages.length-1&&!generationActive){const again=document.createElement("button");again.type="button";again.className="quiet-button";again.textContent="Regenerate";again.addEventListener("click",regenerateLast);actions.append(again);}el.append(actions);}root.append(el);});root.scrollTop=root.scrollHeight;
 }
 function setGenerating(v){generationActive=v;$("chat-form").querySelector(".send-button").disabled=v;$("stop-generation").classList.toggle("hidden",!v);}
 function ensureCanvasResponse(){
  const body=$("canvas-body");let node=$("canvas-live-response");
- if(!node){node=document.createElement("div");node.id="canvas-live-response";node.className="canvas-live-response";node.contentEditable="false";const heading=document.createElement("strong");heading.textContent="IVANA's response";node.append(heading);const content=document.createElement("div");content.id="canvas-live-content";node.append(content);body.append(node);}
+ if(!node){node=document.createElement("div");node.id="canvas-live-response";node.className="canvas-live-response";node.contentEditable="false";const heading=document.createElement("strong");heading.textContent="DARKO's response";node.append(heading);const content=document.createElement("div");content.id="canvas-live-content";node.append(content);body.append(node);}
  return $("canvas-live-content");
 }
 function appendCanvasFollowup(text){
@@ -212,18 +212,18 @@ async function generateReply(){
   const reply={
    role:"assistant",
    content:isGreeting
-    ? "Hi! I'm IVANA. How are you? What would you like to work on today?\n\nFor more detailed, open-ended answers, tap “Enable on-device AI” below to prepare the AI on this device."
+    ? "Hi! I'm DARKO. How are you? What would you like to work on today?\n\nFor more detailed, open-ended answers, tap “Enable on-device AI” below to prepare the AI on this device."
     : "I received your message, but my AI engine isn't running yet. Tap “Enable on-device AI” below to prepare it. The first setup requires a large download and a compatible device/browser."
   };
   messages.push(reply);persistMessages();renderMessages();
-  $("ai-status").textContent=isGreeting?"IVANA is ready to greet you. Enable on-device AI for full conversations.":"AI isn't enabled yet. Your message is saved on this device.";
+  $("ai-status").textContent=isGreeting?"DARKO is ready to greet you. Enable on-device AI for full conversations.":"AI isn't enabled yet. Your message is saved on this device.";
   if(user&&cloudReady&&conversationId){try{await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:reply.content});}catch(err){status("Reply shown, but cloud sync failed: "+err.message,true);}}
   return;
  }
- setGenerating(true);stopRequested=false;$("ai-status").textContent="IVANA is thinking on this device…";const assistant={role:"assistant",content:"",pending:true};messages.push(assistant);renderMessages();
+ setGenerating(true);stopRequested=false;$("ai-status").textContent="DARKO is thinking on this device…";const assistant={role:"assistant",content:"",pending:true};messages.push(assistant);renderMessages();
  try{
   const history=messages.filter(m=>!m.pending&&(m.role==="user"||m.role==="assistant")&&typeof(m.content??m.text)==="string").slice(-12).map(m=>({role:m.role,content:m.content??m.text}));
-  const stream=await aiEngine.chat.completions.create({messages:[{role:"system",content:"You are IVANA, a helpful, careful personal assistant. Be clear, practical, respectful and concise. Do not claim to have performed actions you have not performed. If unsure, say so."},...history],temperature:0.7,max_tokens:512,stream:true});
+  const stream=await aiEngine.chat.completions.create({messages:[{role:"system",content:"You are DARKO, a helpful, careful personal assistant. Be clear, practical, respectful and concise. Do not claim to have performed actions you have not performed. If unsure, say so."},...history],temperature:0.7,max_tokens:512,stream:true});
   let answer="";for await(const chunk of stream){if(stopRequested)break;answer+=chunk.choices?.[0]?.delta?.content||"";assistant.content=answer;if(!$("live-canvas").classList.contains("hidden")){ensureCanvasResponse().textContent=answer;$("canvas-status").textContent="Live response · draft remains editable";}renderMessages();}
   if(stopRequested){assistant.content=answer?answer+"\n\n[Generation stopped]":"Generation stopped.";$("ai-status").textContent="Generation stopped.";}else if(!answer.trim()){assistant.content="I couldn't produce a response. Please try again.";$("ai-status").textContent="No response was returned. You can retry.";}else{$("ai-status").textContent="Reply generated locally on this device.";speakAnswer(answer);}
   delete assistant.pending;persistMessages();renderMessages();if(user&&cloudReady&&conversationId&&answer.trim()){try{await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:assistant.content});}catch(err){status("Reply generated, but cloud sync failed: "+err.message,true);}}
@@ -231,7 +231,7 @@ async function generateReply(){
 }
 async function regenerateLast(){if(generationActive)return;if(!messages.some(m=>m.role==="user")){$("ai-status").textContent="There isn't a message to regenerate yet.";return;}while(messages.length&&messages[messages.length-1].role==="assistant")messages.pop();persistMessages();renderMessages();await generateReply();}
 $("stop-generation").addEventListener("click",()=>{stopRequested=true;try{aiEngine?.interruptGenerate?.();}catch{}$("ai-status").textContent="Stopping generation…";});
-$("export-chat").addEventListener("click",()=>{const data=messages.map(m=>(m.role==="user"?"You":"IVANA")+":\n"+String(m.content??m.text??"")).join("\n\n");const blob=new Blob([data],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ivana-conversation.txt";a.click();URL.revokeObjectURL(url);});
+$("export-chat").addEventListener("click",()=>{const data=messages.map(m=>(m.role==="user"?"You":"DARKO")+":\n"+String(m.content??m.text??"")).join("\n\n");const blob=new Blob([data],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ivana-conversation.txt";a.click();URL.revokeObjectURL(url);});
 
 function openLiveCanvas(prompt){
  const text=String(prompt||"").trim(), lower=text.toLowerCase();
@@ -243,7 +243,7 @@ function openLiveCanvas(prompt){
   const kind=/checklist|steps|tasks/.test(lower)?"Checklist":/plan|roadmap|schedule/.test(lower)?"Plan":/diagram|flow/.test(lower)?"Visual breakdown":/dashboard|tracker/.test(lower)?"Working tracker":/report|proposal/.test(lower)?"Document":"Live document";
   $("canvas-title").textContent=kind;
   $("canvas-description").textContent="A working space alongside your chat. Edit this draft directly; your changes stay in this browser.";
-  body.textContent=kind+"\n\nYour request\n"+text+"\n\nWorking notes\nAdd, edit, and arrange your content here as you work with IVANA.";
+  body.textContent=kind+"\n\nYour request\n"+text+"\n\nWorking notes\nAdd, edit, and arrange your content here as you work with DARKO.";
   $("canvas-status").textContent="Editable draft · stored in this session";
  }else if(text){
   const note="\n\nFollow-up\n"+text;
@@ -258,7 +258,7 @@ $("canvas-export").addEventListener("click",()=>{
  const blob=new Blob([$("canvas-body").innerText],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
  a.href=url;a.download="ivana-workspace.txt";a.click();URL.revokeObjectURL(url);
 });
-$("chat-form").addEventListener("submit",async e=>{e.preventDefault();if(generationActive)return;const content=$("message-input").value.trim();if(!content)return;messages.push({role:"user",content});openLiveCanvas(content);persistMessages();renderMessages();$("message-input").value="";
+$("chat-form").addEventListener("submit",async e=>{e.preventDefault();if(generationActive)return;const content=$("message-input").value.trim();if(!content)return;messages.push({role:"user",content});openLiveCanvas(content);persistMessages();renderMessages();$("message-input").value="";$("ai-status").textContent="Message received. Preparing a reply…";
  if(user&&cloudReady&&conversationId){try{await invoke({op:"message_create",conversation_id:conversationId,role:"user",content});}catch(err){status("Your message is on this device, but sync failed: "+err.message,true);}}await generateReply();});
 $("task-form").addEventListener("submit", async e => {
   e.preventDefault(); if (!user || !cloudReady) { status("Sign in to use private tasks.", true); return; } const title = $("task-input").value.trim(); if (!title) return;
@@ -297,6 +297,6 @@ renderMessages(); renderTasks(); renderAccount();
     supabase.auth.onAuthStateChange((_event, session) => { if (session?.user) { user = session.user; renderAccount(); } else if (user) { resetToGuest(); } });
     await refreshSession();
   } catch (err) {
-    status("IVANA could not load its account service. Check your internet connection, then reload. " + (err?.message || ""), true);
+    status("DARKO could not load its account service. Check your internet connection, then reload. " + (err?.message || ""), true);
   }
 })();
