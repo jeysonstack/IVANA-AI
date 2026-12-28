@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="IVANA — your personal assistant.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+  <title>IVANA — Personal Assistant</title>
+</head>
+<body>
+  <main class="app-shell">
+    <aside class="sidebar" aria-label="Main navigation">
+      <div class="brand"><span class="brand-mark">i</span><span>IVANA</span></div>
+      <p class="eyebrow">YOUR SPACE</p>
+      <button class="nav active" data-view="chat">◉ <span>Chat</span></button>
+      <button class="nav" data-view="tasks">☷ <span>Tasks</span></button>
+      <button class="nav" data-view="memory">◇ <span>Memory</span></button>
+      <div class="sidebar-bottom"><span class="status-dot"></span> Offline-ready workspace</div>
+    </aside>
+    <section class="main-panel">
+      <header class="topbar">
+        <div><p class="eyebrow">PERSONAL ASSISTANT</p><h1 id="view-title">Chat</h1></div>
+        <span class="local-tag">Private on this device</span>
+      </header>
+      <section id="chat-view" class="view">
+        <div class="welcome"><div class="orb">i</div><p class="eyebrow">HELLO THERE</p><h2>What can I help you with?</h2><p class="muted">Your space to think, plan and get things done.</p></div>
+        <div id="messages" class="messages" aria-live="polite"><div class="message assistant"><span class="speaker">IVANA</span><p>Hi! I'm IVANA. This first version works as a private, on-device workspace. The live AI connection is not set up yet.</p></div></div>
+        <div class="composer-wrap"><form id="chat-form" class="composer"><textarea id="message-input" rows="1" placeholder="Write a message…" aria-label="Message"></textarea><button id="voice-button" class="icon-button" type="button" title="Voice input" aria-label="Voice input">🎙</button><button class="send-button" type="submit">Send ↗</button></form><p class="hint">Your messages stay in this browser for now. Don't enter passwords or sensitive information.</p></div>
+      </section>
+      <section id="tasks-view" class="view hidden"><div class="section-intro"><h2>Make room for what matters.</h2><p class="muted">Keep a simple list of things you want to do.</p></div><form id="task-form" class="task-form"><input id="task-input" placeholder="Add a task…" aria-label="New task"><button class="send-button">Add task</button></form><ul id="task-list" class="task-list"></ul></section>
+      <section id="memory-view" class="view hidden"><div class="section-intro"><h2>Your notes, your control.</h2><p class="muted">This prototype stores notes only in this browser. You can clear them at any time.</p></div><textarea id="memory-input" class="memory-input" placeholder="Write a note for this device…"></textarea><div class="memory-actions"><button id="save-memory" class="send-button">Save note</button><button id="clear-memory" class="quiet-button">Clear note</button></div><p id="memory-status" class="hint" role="status"></p></section>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
