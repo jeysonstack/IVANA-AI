@@ -67,3 +67,69 @@ body{background:radial-gradient(ellipse at 50% 0%,#f0eaf7 0%,#f7f5f2 46%,#f7f5f2
 .message-actions button{font-size:11px;padding:6px 9px}
 #stop-generation{border:1px solid #e7c9c9;color:#9a5555;background:#fff7f6}
 @media(max-width:650px){.chat-toolbar{justify-content:flex-start}.message{padding:13px 14px}}
+
+
+/* Minimal chat-first home and on-demand live canvas */
+.app-shell{display:block;min-height:100vh}
+.sidebar{display:none!important}
+.main-panel{max-width:1440px;min-height:100vh;padding:22px clamp(18px,4vw,58px) 28px}
+.topbar{border:0;padding:0 0 14px;min-height:48px}
+.topbar-brand{display:flex;align-items:center;gap:10px}
+.topbar-brand .brand-mark{width:30px;height:30px;border-radius:11px;font-size:21px}
+.topbar h1{font-size:19px;letter-spacing:-.04em}
+.topbar-actions{margin-left:auto}
+.profile-button{padding:8px 16px;background:transparent;border-color:#ded6e5;color:#655777;font-weight:600}
+.profile-dot{display:none}
+.account-panel{display:none!important}
+#chat-view{min-height:calc(100vh - 90px)}
+.welcome{padding:7vh 10px 22px}
+.welcome .orb{display:none}
+.welcome h2{font-size:clamp(29px,4vw,42px);font-weight:560}
+.welcome .muted{font-size:15px}
+.messages{max-width:860px;width:100%;margin:0 auto 16px}
+.composer-wrap{max-width:820px;width:100%;margin:0 auto}
+.composer{border-radius:25px;padding:13px 14px;min-height:68px;box-shadow:0 14px 42px #47385812}
+.composer textarea{min-height:42px}
+#chat-view.chat-empty .welcome{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 10px 18px}
+#chat-view.chat-empty .messages{display:none}
+#chat-view.chat-empty .composer-wrap{margin:0 auto 9vh}
+#chat-view.chat-empty .composer{min-height:76px}
+.workspace{width:100%;max-width:1260px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start;flex:1}
+.workspace.has-canvas{grid-template-columns:minmax(0,1fr) minmax(320px,.92fr);max-width:1400px}
+.workspace.has-canvas .messages{max-width:none;min-width:0}
+.live-canvas{position:sticky;top:18px;min-width:0;max-height:calc(100vh - 125px);min-height:420px;display:flex;flex-direction:column;background:#fffefa;border:1px solid #e7dfeb;border-radius:22px;box-shadow:0 18px 55px #44335412;padding:18px}
+.canvas-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:13px;border-bottom:1px solid #eee8f0}
+.canvas-header>div{display:flex;flex-direction:column;gap:3px}
+.canvas-kicker{font-size:9px;letter-spacing:.17em;font-weight:800;color:#9b88ad}
+.canvas-header strong{font-size:16px;font-weight:650;color:#3d3545}
+.canvas-header button{font-size:20px;line-height:1;padding:5px 10px}
+.canvas-description{font-size:12px;color:#8c8491;margin:12px 0}
+.canvas-body{flex:1;min-height:270px;overflow:auto;outline:0;border-radius:13px;background:#fbf9fc;border:1px solid #f0eaf2;padding:17px;color:#4b4352;white-space:pre-wrap;line-height:1.7;font-size:14px}
+.canvas-body:focus{border-color:#cdbddd;box-shadow:0 0 0 3px #bba6d51a}
+.canvas-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;color:#9a929e;font-size:11px}
+.canvas-footer button{font-size:12px;padding:8px 13px}
+#chat-view:not(.chat-empty) .welcome{display:none}
+#chat-view:not(.chat-empty) .composer-wrap{padding-top:10px}
+.chat-toolbar{margin-bottom:7px}
+.ai-tools{justify-content:center}
+.ai-tools .hint{flex-basis:100%;text-align:center}
+.message-content{overflow-wrap:anywhere}
+.message-content p{margin:7px 0;white-space:pre-wrap}
+.message-content h1,.message-content h2,.message-content h3{margin:12px 0 6px}
+.message-content ul,.message-content ol{padding-left:22px}
+@media(max-width:850px){
+ .workspace.has-canvas{grid-template-columns:minmax(0,1fr)}
+ .live-canvas{position:relative;top:auto;max-height:none;min-height:340px;order:2}
+ .workspace.has-canvas .messages{order:1}
+}
+@media(max-width:650px){
+ .main-panel{padding:14px 12px 18px;min-height:100vh}
+ .topbar{padding-bottom:8px}
+ #chat-view{min-height:calc(100vh - 68px)}
+ #chat-view.chat-empty .welcome{padding-bottom:12px}
+ #chat-view.chat-empty .composer-wrap{margin-bottom:6vh}
+ .composer{border-radius:20px}
+ .workspace.has-canvas{gap:12px}
+ .live-canvas{padding:14px;border-radius:18px}
+ .canvas-body{min-height:250px}
+}
