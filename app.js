@@ -200,7 +200,21 @@ function appendCanvasFollowup(text){
 }
 function speakAnswer(answer){if(!speakReplies||!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(answer);u.lang=navigator.language||"en-US";u.rate=replyRate;u.pitch=replyPitch;const vs=speechSynthesis.getVoices(),key=store.get("ivana.replyVoice","");u.voice=vs.find(v=>v.name+"|"+v.lang===key)||null;speechSynthesis.speak(u);}
 async function generateReply(){
- if(!aiEngine){$("ai-status").textContent="Enable on-device AI above to generate a reply. Your message is saved on this device.";return;}
+ if(!aiEngine){
+  const latest=messages.slice().reverse().find(item=>item.role==="user");
+  const prompt=String(latest?.content??latest?.text??"").trim();
+  const isGreeting=/^(hi|hello|hey|hiya|good morning|good afternoon|good evening|howdy)[.!?,\\s]*$/i.test(prompt);
+  const reply={
+   role:"assistant",
+   content:isGreeting
+    ? "Hi! I'm IVANA. How are you? What would you like to work on today?\\n\\nFor more detailed, open-ended answers, tap “Enable on-device AI” below to prepare the AI on this device."
+    : "I received your message, but my AI engine isn't running yet. Tap “Enable on-device AI” below to prepare it. The first setup requires a large download and a compatible device/browser."
+  };
+  messages.push(reply);persistMessages();renderMessages();
+  $("ai-status").textContent=isGreeting?"IVANA is ready to greet you. Enable on-device AI for full conversations.":"AI isn't enabled yet. Your message is saved on this device.";
+  if(user&&cloudReady&&conversationId){try{await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:reply.content});}catch(err){status("Reply shown, but cloud sync failed: "+err.message,true);}}
+  return;
+ }
  setGenerating(true);stopRequested=false;$("ai-status").textContent="IVANA is thinking on this device…";const assistant={role:"assistant",content:"",pending:true};messages.push(assistant);renderMessages();
  try{
   const history=messages.filter(m=>!m.pending&&(m.role==="user"||m.role==="assistant")&&typeof(m.content??m.text)==="string").slice(-12).map(m=>({role:m.role,content:m.content??m.text}));
