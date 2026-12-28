@@ -44,6 +44,7 @@ function renderAccount() {
 function persistMessages() {
   messages = cleanMessages(messages);
   if (user && cloudReady) store.set(`ivana.owner.${user.id}.messages`, messages);
+  else if (!user) store.set("ivana.guest.messages", messages);
 }
 function persistTasks() { if (user) store.set(`ivana.owner.${user.id}.tasks`, tasks); }
 function resetToGuest() {
@@ -139,7 +140,7 @@ document.querySelectorAll(".nav").forEach(button => button.addEventListener("cli
   document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b === button));
   document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
   $(button.dataset.view + "-view").classList.remove("hidden");
-  $("view-title").textContent = button.querySelector("span").textContent;
+  $("view-title").textContent = button.querySelector("span")?.textContent?.trim() || button.textContent.trim();
 }));
 loadReplyVoices();
 if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", loadReplyVoices);
