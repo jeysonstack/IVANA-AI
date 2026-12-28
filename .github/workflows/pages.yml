@@ -39,7 +39,7 @@ jobs:
                           self.ids.add(value)
           parser = IDs()
           parser.feed(open("index.html", encoding="utf-8").read())
-          required = {"messages", "chat-form", "message-input", "stop-generation", "export-chat", "enable-ai", "reply-rate", "reply-pitch", "live-canvas", "canvas-body", "canvas-close", "canvas-export", "owner-access", "topbar-tool"}
+          required = {"messages", "chat-form", "message-input", "stop-generation", "export-chat", "enable-ai", "reply-rate", "reply-pitch", "live-canvas", "canvas-body", "canvas-close", "canvas-export", "owner-access", "owner-tasks", "owner-memory"}
           missing = required - parser.ids
           if missing:
               raise SystemExit("Missing required controls: " + ", ".join(sorted(missing)))
