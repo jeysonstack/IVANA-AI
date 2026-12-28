@@ -1,1 +1,17 @@
-{"name":"IVANA Personal Assistant","short_name":"IVANA","start_url":"./","display":"standalone","background_color":"#0b1020","theme_color":"#111827","description":"A private personal assistant workspace."}
+{
+  "name": "IVANA AI by Jaystacks",
+  "short_name": "IVANA",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F7F5F0",
+  "theme_color": "#168C88",
+  "description": "A private personal assistant workspace.",
+  "icons": [
+    {
+      "src": "ivana-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
