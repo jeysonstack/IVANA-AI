@@ -30,14 +30,18 @@ function renderAccount() {
   $("guest-panel").classList.add("hidden");
   $("account-form").classList.toggle("hidden", !!user || !ownerPanelOpen);
   $("account-signed-in").classList.toggle("hidden", !user);
-  document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !user));
+  document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !user || !cloudReady));
   $("account-email").textContent = user?.email || "";
   $("account-status").textContent = user ? "Owner account connected. Private data syncs to this account." : ownerPanelOpen ? "Owner sign-in is optional. Close this panel to continue as a guest." : "Guest mode is active. Sign in only to access your private workspace.";
 }
-function persistMessages() { if (user) store.set(`ivana.owner.${user.id}.messages`, messages); }
+function persistMessages() {
+  if (user && cloudReady) store.set(`ivana.owner.${user.id}.messages`, messages);
+  else if (!user) store.set("ivana.guest.messages", messages);
+}
 function persistTasks() { if (user) store.set(`ivana.owner.${user.id}.tasks`, tasks); }
 function resetToGuest() {
-  user = null; cloudReady = false; conversationId = null; messages = []; tasks = []; memories = []; ownerPanelOpen = false;
+  user = null; cloudReady = false; conversationId = null;
+  messages = store.get("ivana.guest.messages", []); tasks = []; memories = []; ownerPanelOpen = false;
   $("memory-input").value = ""; renderAccount(); renderMessages(); renderTasks();
 }
 $("owner-access").addEventListener("click", () => { ownerPanelOpen = true; renderAccount(); });
@@ -79,6 +83,8 @@ function renderTasks() {
   });
 }
 async function loadCloud() {
+  cloudReady = false; conversationId = null; messages = []; tasks = []; memories = [];
+  renderAccount(); renderMessages(); renderTasks();
   const data = await invoke({op:"bootstrap"});
   messages = data.messages || []; tasks = data.tasks || []; memories = data.memories || [];
   const conversations = data.conversations || [];
@@ -86,7 +92,7 @@ async function loadCloud() {
   else conversationId = (await invoke({op:"conversation_create",title:"My first conversation"})).conversation.id;
   persistMessages(); persistTasks();
   $("memory-input").value = memories[0]?.content || "";
-  cloudReady = true; renderMessages(); renderTasks();
+  cloudReady = true; renderAccount(); renderMessages(); renderTasks();
 }
 async function refreshSession() {
   const { data } = await supabase.auth.getSession();
