@@ -10,7 +10,7 @@ const store = {
 };
 let user = null, conversationId = null, messages = store.get("ivana.messages", []), tasks = store.get("ivana.tasks", []), memories = [];
 let cloudReady = false;
-let aiEngine = null, aiLoading = false;\nlet speakReplies = false;
+let aiEngine = null, aiLoading = false;\nlet speakReplies = false;\nlet replyVoice = null;\nfunction loadReplyVoices() {\n  const select = $("reply-voice"); if (!select || !("speechSynthesis" in window)) return;\n  const voices = speechSynthesis.getVoices(); const saved = store.get("ivana.replyVoice", "");\n  select.replaceChildren(); const automatic = document.createElement("option"); automatic.value = ""; automatic.textContent = "Device default voice"; select.append(automatic);\n  voices.forEach((voice, index) => { const option = document.createElement("option"); option.value = String(index); option.textContent = `${voice.name} (${voice.lang})`; select.append(option); });\n  const match = voices.findIndex(v => `${v.name}|${v.lang}` === saved); if (match >= 0) select.value = String(match);\n  select.dataset.voiceKeys = JSON.stringify(voices.map(v => `${v.name}|${v.lang}`));\n}
 const AI_MODEL = "Qwen2.5-0.5B-Instruct-q4f16_1-MLC";
 
 function status(message, error = false) {
@@ -109,7 +109,7 @@ document.querySelectorAll(".nav").forEach(button => button.addEventListener("cli
   $(button.dataset.view + "-view").classList.remove("hidden");
   $("view-title").textContent = button.querySelector("span").textContent;
 }));
-$("speak-replies").addEventListener("change", e => { speakReplies = e.target.checked; if (!speakReplies && "speechSynthesis" in window) speechSynthesis.cancel(); });\n$("enable-ai").addEventListener("click", async () => {
+loadReplyVoices(); if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", loadReplyVoices);\n$("reply-voice").addEventListener("change", e => { const voices = speechSynthesis.getVoices(); replyVoice = voices[Number(e.target.value)] || null; store.set("ivana.replyVoice", replyVoice ? `${replyVoice.name}|${replyVoice.lang}` : ""); });\n$("speak-replies").addEventListener("change", e => { speakReplies = e.target.checked; if (!speakReplies && "speechSynthesis" in window) speechSynthesis.cancel(); });\n$("enable-ai").addEventListener("click", async () => {
   if (aiEngine || aiLoading) return;
   if (!navigator.gpu) {
     $("ai-status").textContent = "This browser or device does not support WebGPU, which this local AI model needs.";
@@ -154,7 +154,7 @@ $("chat-form").addEventListener("submit", async e => {
       max_tokens: 512
     });
     const answer = result.choices?.[0]?.message?.content?.trim() || "I couldn't produce a response. Please try again.";
-    messages.push({role:"assistant",content:answer}); store.set("ivana.messages",messages); renderMessages();\n    if (speakReplies && "speechSynthesis" in window) { speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(answer); utterance.lang = navigator.language || "en-US"; speechSynthesis.speak(utterance); }
+    messages.push({role:"assistant",content:answer}); store.set("ivana.messages",messages); renderMessages();\n    if (speakReplies && "speechSynthesis" in window) { speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(answer); utterance.lang = navigator.language || "en-US"; const voices = speechSynthesis.getVoices(); const voiceKey = store.get("ivana.replyVoice", ""); utterance.voice = voices.find(v => `${v.name}|${v.lang}` === voiceKey) || null; speechSynthesis.speak(utterance); }
     if (user && cloudReady && conversationId) {
       try { await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:answer}); }
       catch (err) { status("Reply generated, but cloud sync failed: " + err.message, true); }
