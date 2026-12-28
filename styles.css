@@ -180,3 +180,90 @@ body{background:var(--bg);color:var(--text)}
 .advanced-settings .hint{flex-basis:100%;text-align:center}
 #chat-view.chat-empty .advanced-settings{margin-bottom:8px}
 #chat-view.chat-empty .advanced-settings .ai-tools{display:flex}
+
+
+/* ChatGPT-inspired layout refresh — IVANA branding remains original */
+:root{
+ color-scheme:dark;
+ --bg:#212121;
+ --panel:#2f2f2f;
+ --panel2:#3a3a3a;
+ --line:#424242;
+ --text:#ececec;
+ --muted:#a1a1aa;
+ --accent:#d4d4d8;
+}
+body{background:#212121;color:var(--text)}
+.app-shell{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+.sidebar{
+ display:flex!important;position:sticky;top:0;height:100vh;align-self:start;
+ padding:18px 12px;background:#171717;border:0;border-right:1px solid #303030;
+}
+.brand{margin:0 0 28px;color:#f4f4f5;letter-spacing:.12em;padding:4px 8px}
+.brand-mark{filter:grayscale(1) brightness(1.7)}
+.sidebar .eyebrow{margin:16px 9px 8px;color:#85858b}
+.nav{width:100%;color:#c5c5c5;border-radius:9px;padding:11px 12px}
+.nav.active,.nav:hover{background:#2b2b2b;color:#fff}
+.sidebar-bottom{padding:12px 8px;color:#8e8e93;font-size:11px}
+.main-panel{
+ width:100%;max-width:none;min-height:100vh;margin:0;padding:0;
+ display:flex;flex-direction:column;background:#212121;
+}
+.topbar{
+ min-height:58px;padding:0 24px;border:0;position:sticky;top:0;z-index:5;
+ background:#212121;
+}
+.topbar-brand{gap:9px}
+.topbar-brand .brand-mark{filter:grayscale(1) brightness(1.7)}
+.topbar h1{font-size:16px;font-weight:650;letter-spacing:0;color:#f4f4f5}
+.topbar-actions{gap:10px}
+.profile-button{background:transparent;border-color:#4a4a4a;color:#e5e5e5}
+.account-panel{background:#2b2b2b;border-color:#484848}
+.account-form input{background:#202020;border-color:#505050;color:#f4f4f5}
+.account-panel:has(.account-form:not(.hidden)),.account-panel:has(.account-signed-in:not(.hidden)){
+ position:fixed;top:64px;right:18px;z-index:20;background:#2b2b2b
+}
+#chat-view{min-height:calc(100vh - 58px);flex:1}
+#chat-view.chat-empty .welcome{flex:1;justify-content:center;padding:0 16px 24px}
+.welcome h2{color:#f4f4f5;font-weight:600;letter-spacing:-.035em}
+.welcome .muted{color:#a1a1aa}
+.brand-byline{color:#a1a1aa;font-size:10px;letter-spacing:.16em}
+.workspace{max-width:100%;width:100%;padding:0 24px}
+.messages{max-width:780px}
+.message{background:transparent;border:0;border-radius:0;box-shadow:none;padding:16px 18px;border-bottom:1px solid #343434}
+.message.user{background:transparent;border:0}
+.speaker{color:#d4d4d8}
+.composer-wrap{max-width:820px;padding:0 18px 14px}
+.composer{background:#2f2f2f;border:1px solid #4a4a4a;border-radius:28px;box-shadow:none;padding:10px 12px}
+.composer textarea{color:#f4f4f5}
+.composer textarea::placeholder{color:#a1a1aa}
+.send-button{background:#f4f4f5;color:#202020;border-radius:50px}
+.icon-button,.quiet-button{background:#414141;color:#ededed}
+.hint{color:#8e8e93}
+.advanced-settings>summary{border-color:#484848;color:#aaa;background:#292929}
+.advanced-settings[open]>summary{background:#343434}
+.live-canvas{background:#292929;border-color:#484848;box-shadow:none}
+.canvas-header{border-color:#444}
+.canvas-header strong,.canvas-body{color:#ededed}
+.canvas-body{background:#202020;border-color:#444}
+.canvas-description,.canvas-footer{color:#aaa}
+.canvas-followup{background:#383838;color:#e5e5e5}
+.message-content pre,.message-content code{background:#383838;color:#eee}
+.task-form input,.memory-input{background:#2d2d2d;border-color:#484848;color:#eee}
+@media(max-width:760px){
+ .app-shell{display:block}
+ .sidebar{position:sticky;top:0;z-index:8;height:auto;width:100%;flex-direction:row;align-items:center;padding:8px 10px;background:#171717;border:0;border-bottom:1px solid #303030;gap:6px}
+ .brand{margin:0 auto 0 0;padding:0 4px;font-size:12px}
+ .sidebar .eyebrow,.sidebar-bottom{display:none}
+ .sidebar .nav{width:auto;margin:0;padding:8px 10px;font-size:12px}
+ .main-panel{min-height:calc(100vh - 48px);padding:0}
+ .topbar{min-height:48px;padding:0 14px}
+ .topbar h1{font-size:15px}
+ #chat-view{min-height:calc(100vh - 96px)}
+ .welcome{padding:30px 10px 18px}
+ #chat-view.chat-empty .welcome{padding:0 10px 18px}
+ .workspace{padding:0 8px}
+ .composer-wrap{padding:0 10px 12px}
+ .composer{border-radius:22px}
+ .account-panel:has(.account-form:not(.hidden)),.account-panel:has(.account-signed-in:not(.hidden)){right:10px;top:54px}
+}
