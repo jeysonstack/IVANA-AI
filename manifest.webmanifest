@@ -1,11 +1,11 @@
 {
-  "name": "IVANA AI by Jaystacks",
-  "short_name": "IVANA",
+  "name": "DARKO AI by Jaystacks",
+  "short_name": "DARKO",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#F7F5F0",
   "theme_color": "#168C88",
-  "description": "A private personal assistant workspace.",
+  "description": "A personal assistant workspace by Jaystacks.",
   "icons": [
     {
       "src": "ivana-mark.svg",
