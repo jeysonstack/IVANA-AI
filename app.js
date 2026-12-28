@@ -1,12 +1,146 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.4";
+
+const SUPABASE_URL = "https://earsrcqdgvrmhuakemfb.supabase.co";
+const SUPABASE_KEY = "sb_publishable_QRnsMY2bca90BE6-xU3Dew_3UGj3Q2_";
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const storage = { get(key, fallback) { try { const value = localStorage.getItem(key); return value === null ? fallback : JSON.parse(value); } catch { return fallback; } }, set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} } };
-const messages = storage.get("ivana.messages", []);
-function renderMessages(){ $("messages").innerHTML = ""; const items = messages.length ? messages : [{role:"assistant",text:"Hi! I'm IVANA. This first version works as a private, on-device workspace. The live AI connection is not set up yet."}]; for(const item of items){ const el=document.createElement("div"); el.className="message "+item.role; const label=document.createElement("span"); label.className="speaker"; label.textContent=item.role==="user"?"YOU":"IVANA"; const p=document.createElement("p"); p.textContent=item.text; el.append(label,p); $("messages").append(el); } $("messages").scrollTop=$("messages").scrollHeight; }
-renderMessages();
-$("chat-form").addEventListener("submit",e=>{e.preventDefault();const text=$("message-input").value.trim();if(!text)return;messages.push({role:"user",text});storage.set("ivana.messages",messages);messages.push({role:"assistant",text:"I’ve saved your message in this browser. The AI service is not connected yet, so I can’t generate a real assistant response in this version."});storage.set("ivana.messages",messages);$("message-input").value="";renderMessages();});
-document.querySelectorAll(".nav").forEach(button=>button.addEventListener("click",()=>{document.querySelectorAll(".nav").forEach(b=>b.classList.toggle("active",b===button));document.querySelectorAll(".view").forEach(v=>v.classList.add("hidden"));$(button.dataset.view+"-view").classList.remove("hidden");$("view-title").textContent=button.querySelector("span").textContent;}));
-let tasks=storage.get("ivana.tasks",[]);function renderTasks(){ $("task-list").innerHTML="";tasks.forEach((task,index)=>{const li=document.createElement("li");const check=document.createElement("input");check.type="checkbox";check.checked=task.done;check.addEventListener("change",()=>{tasks[index].done=check.checked;storage.set("ivana.tasks",tasks);renderTasks();});const span=document.createElement("span");span.textContent=task.text;if(task.done)span.className="done";const remove=document.createElement("button");remove.className="quiet-button";remove.textContent="Remove";remove.addEventListener("click",()=>{tasks.splice(index,1);storage.set("ivana.tasks",tasks);renderTasks();});li.append(check,span,remove);$("task-list").append(li);});}renderTasks();
-$("task-form").addEventListener("submit",e=>{e.preventDefault();const text=$("task-input").value.trim();if(!text)return;tasks.push({text,done:false});storage.set("ivana.tasks",tasks);$("task-input").value="";renderTasks();});
-$("memory-input").value=storage.get("ivana.note","");$("save-memory").addEventListener("click",()=>{storage.set("ivana.note",$("memory-input").value);$("memory-status").textContent="Saved on this device."});$("clear-memory").addEventListener("click",()=>{$("memory-input").value="";storage.set("ivana.note","");$("memory-status").textContent="Note cleared from this browser."});
-const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;$("voice-button").addEventListener("click",()=>{if(!SpeechRecognition){$("memory-status").textContent="Voice input is not supported in this browser. Try a supported browser.";return;}const recognition=new SpeechRecognition();recognition.lang=navigator.language||"en-US";recognition.interimResults=false;recognition.onresult=e=>{$("message-input").value=e.results[0][0].transcript;};recognition.onerror=()=>{$("memory-status").textContent="Voice input couldn't start. Check microphone permission.";};recognition.start();});
-if("serviceWorker" in navigator && location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+const store = {
+  get(key, fallback) { try { const v = localStorage.getItem(key); return v === null ? fallback : JSON.parse(v); } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+};
+let user = null, conversationId = null, messages = store.get("ivana.messages", []), tasks = store.get("ivana.tasks", []), memories = [];
+let cloudReady = false;
+
+function status(message, error = false) {
+  const el = $("account-status");
+  if (el) { el.textContent = message; el.dataset.error = String(error); }
+}
+function renderAccount() {
+  $("account-form").classList.toggle("hidden", !!user);
+  $("account-signed-in").classList.toggle("hidden", !user);
+  $("account-email").textContent = user?.email || "";
+  $("account-status").textContent = user ? "Your account is connected. Your IVANA data syncs to your account." : "Sign in to sync your IVANA data across devices.";
+}
+async function invoke(body) {
+  const { data, error } = await supabase.functions.invoke("ivana-sync", { body });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+function safeText(value) { return String(value ?? ""); }
+function renderMessages() {
+  const root = $("messages"); root.replaceChildren();
+  const list = messages.length ? messages : [{role:"assistant",content:"Hi! I'm IVANA. Sign in to sync your workspace. The AI response engine is the next milestone."}];
+  for (const item of list) {
+    const el = document.createElement("div"); el.className = "message " + (item.role === "user" ? "user" : "assistant");
+    const label = document.createElement("span"); label.className = "speaker"; label.textContent = item.role === "user" ? "YOU" : "IVANA";
+    const p = document.createElement("p"); p.textContent = safeText(item.content ?? item.text);
+    el.append(label, p); root.append(el);
+  }
+  root.scrollTop = root.scrollHeight;
+}
+function renderTasks() {
+  const root = $("task-list"); root.replaceChildren();
+  tasks.forEach((task, index) => {
+    const li = document.createElement("li"), check = document.createElement("input");
+    check.type = "checkbox"; check.checked = task.status === "done" || task.done === true;
+    check.addEventListener("change", async () => {
+      task.status = check.checked ? "done" : "open"; task.done = check.checked; store.set("ivana.tasks", tasks); renderTasks();
+      if (user && task.id) try { await invoke({op:"task_update",id:task.id,status:task.status}); } catch (e) { status("Task sync failed: " + e.message, true); }
+    });
+    const span = document.createElement("span"); span.textContent = task.title ?? task.text ?? ""; if (check.checked) span.className = "done";
+    const remove = document.createElement("button"); remove.className = "quiet-button"; remove.textContent = "Remove";
+    remove.addEventListener("click", async () => {
+      tasks.splice(index, 1); store.set("ivana.tasks", tasks); renderTasks();
+      if (user && task.id) try { await invoke({op:"task_delete",id:task.id}); } catch (e) { status("Task delete failed: " + e.message, true); }
+    });
+    li.append(check, span, remove); root.append(li);
+  });
+}
+async function loadCloud() {
+  const data = await invoke({op:"bootstrap"});
+  messages = data.messages || []; tasks = data.tasks || []; memories = data.memories || [];
+  const conversations = data.conversations || [];
+  if (conversations.length) conversationId = conversations[0].id;
+  else conversationId = (await invoke({op:"conversation_create",title:"My first conversation"})).conversation.id;
+  store.set("ivana.messages", messages); store.set("ivana.tasks", tasks);
+  $("memory-input").value = memories[0]?.content || "";
+  cloudReady = true; renderMessages(); renderTasks();
+}
+async function refreshSession() {
+  const { data } = await supabase.auth.getSession();
+  user = data.session?.user || null; renderAccount();
+  if (user) {
+    try { await loadCloud(); status("Connected and synced."); }
+    catch (e) { status("Signed in, but cloud sync needs attention: " + e.message, true); }
+  } else { cloudReady = false; renderMessages(); renderTasks(); }
+}
+$("account-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const email = $("auth-email").value.trim(), password = $("auth-password").value;
+  const action = $("auth-action").value; $("auth-submit").disabled = true;
+  try {
+    if (action === "signup") {
+      const { data, error } = await supabase.auth.signUp({email,password});
+      if (error) throw error;
+      if (!data.session) status("Account created. Check your email to confirm, then sign in.");
+      else { user = data.user; renderAccount(); await loadCloud(); }
+    } else {
+      const { data, error } = await supabase.auth.signInWithPassword({email,password});
+      if (error) throw error;
+      user = data.user; renderAccount(); await loadCloud(); status("Signed in and synced.");
+    }
+  } catch (err) { status(err.message || "Authentication failed.", true); }
+  finally { $("auth-submit").disabled = false; }
+});
+$("auth-mode").addEventListener("click", () => {
+  const signup = $("auth-action").value !== "signup";
+  $("auth-action").value = signup ? "signup" : "signin";
+  $("auth-submit").textContent = signup ? "Create account" : "Sign in";
+  $("auth-mode").textContent = signup ? "Already have an account? Sign in" : "New to IVANA? Create account";
+});
+$("sign-out").addEventListener("click", async () => { await supabase.auth.signOut(); user = null; conversationId = null; renderAccount(); status("Signed out."); });
+supabase.auth.onAuthStateChange((_event, session) => { user = session?.user || null; renderAccount(); });
+document.querySelectorAll(".nav").forEach(button => button.addEventListener("click", () => {
+  document.querySelectorAll(".nav").forEach(b => b.classList.toggle("active", b === button));
+  document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
+  $(button.dataset.view + "-view").classList.remove("hidden");
+  $("view-title").textContent = button.querySelector("span").textContent;
+}));
+$("chat-form").addEventListener("submit", async e => {
+  e.preventDefault(); const content = $("message-input").value.trim(); if (!content) return;
+  const item = {role:"user",content}; messages.push(item); store.set("ivana.messages",messages); renderMessages(); $("message-input").value = "";
+  if (user && cloudReady && conversationId) {
+    try { await invoke({op:"message_create",conversation_id:conversationId,role:"user",content}); }
+    catch (err) { status("Your message is on this device, but sync failed: " + err.message, true); }
+  }
+  messages.push({role:"assistant",content:"I’ve saved your message. My live AI response engine is not connected yet; that is the next build milestone."});
+  store.set("ivana.messages",messages); renderMessages();
+});
+$("task-form").addEventListener("submit", async e => {
+  e.preventDefault(); const title = $("task-input").value.trim(); if (!title) return;
+  let task = {title,status:"open",done:false};
+  if (user && cloudReady) try { const result = await invoke({op:"task_create",title}); task = result.task; } catch (err) { status("Task saved locally; cloud sync failed: " + err.message, true); }
+  tasks.push(task); store.set("ivana.tasks",tasks); $("task-input").value = ""; renderTasks();
+});
+$("save-memory").addEventListener("click", async () => {
+  const content = $("memory-input").value.trim();
+  if (user && cloudReady) {
+    try { const result = await invoke({op:"memory_save",content}); memories = [result.memory]; $("memory-status").textContent = "Saved securely to your account."; }
+    catch (err) { $("memory-status").textContent = "Cloud save failed: " + err.message; }
+  } else { store.set("ivana.note",content); $("memory-status").textContent = "Saved on this device. Sign in to sync it."; }
+});
+$("clear-memory").addEventListener("click", async () => {
+  $("memory-input").value = ""; store.set("ivana.note","");
+  if (user && cloudReady) try { await invoke({op:"memory_clear"}); memories=[]; } catch (err) { $("memory-status").textContent = "Could not clear cloud note: " + err.message; return; }
+  $("memory-status").textContent = "Note cleared.";
+});
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+$("voice-button").addEventListener("click", () => {
+  if (!Recognition) { $("memory-status").textContent = "Voice input isn't supported in this browser."; return; }
+  const rec = new Recognition(); rec.lang = navigator.language || "en-US"; rec.interimResults = false;
+  rec.onresult = e => { $("message-input").value = e.results[0][0].transcript; };
+  rec.onerror = () => { $("memory-status").textContent = "Voice input couldn't start. Check microphone permission."; }; rec.start();
+});
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+renderMessages(); renderTasks(); renderAccount(); refreshSession();
