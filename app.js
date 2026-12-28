@@ -12,6 +12,8 @@ let cloudReady = false;
 let aiEngine = null, aiLoading = false;
 let speakReplies = false;
 let replyVoice = null;
+let replyRate = Number(store.get("ivana.replyRate", 1)) || 1;
+let replyPitch = Number(store.get("ivana.replyPitch", 1)) || 1;
 function loadReplyVoices() {
   const select = $("reply-voice"); if (!select || !("speechSynthesis" in window)) return;
   const voices = speechSynthesis.getVoices(); const saved = store.get("ivana.replyVoice", "");
@@ -134,7 +136,11 @@ document.querySelectorAll(".nav").forEach(button => button.addEventListener("cli
   $(button.dataset.view + "-view").classList.remove("hidden");
   $("view-title").textContent = button.querySelector("span").textContent;
 }));
-loadReplyVoices(); if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", loadReplyVoices);
+loadReplyVoices();
+if ("speechSynthesis" in window) speechSynthesis.addEventListener("voiceschanged", loadReplyVoices);
+$("reply-rate").value = String(replyRate); $("reply-pitch").value = String(replyPitch);
+$("reply-rate").addEventListener("input", e => { replyRate = Number(e.target.value); store.set("ivana.replyRate", replyRate); });
+$("reply-pitch").addEventListener("input", e => { replyPitch = Number(e.target.value); store.set("ivana.replyPitch", replyPitch); });
 $("reply-voice").addEventListener("change", e => { const voices = speechSynthesis.getVoices(); replyVoice = voices[Number(e.target.value)] || null; store.set("ivana.replyVoice", replyVoice ? `${replyVoice.name}|${replyVoice.lang}` : ""); });
 $("speak-replies").addEventListener("change", e => { speakReplies = e.target.checked; if (!speakReplies && "speechSynthesis" in window) speechSynthesis.cancel(); });
 $("enable-ai").addEventListener("click", async () => {
@@ -183,7 +189,7 @@ $("chat-form").addEventListener("submit", async e => {
     });
     const answer = result.choices?.[0]?.message?.content?.trim() || "I couldn't produce a response. Please try again.";
     messages.push({role:"assistant",content:answer}); persistMessages(); renderMessages();
-    if (speakReplies && "speechSynthesis" in window) { speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(answer); utterance.lang = navigator.language || "en-US"; const voices = speechSynthesis.getVoices(); const voiceKey = store.get("ivana.replyVoice", ""); utterance.voice = voices.find(v => `${v.name}|${v.lang}` === voiceKey) || null; speechSynthesis.speak(utterance); }
+    if (speakReplies && "speechSynthesis" in window) { speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(answer); utterance.lang = navigator.language || "en-US"; utterance.rate = replyRate; utterance.pitch = replyPitch; const voices = speechSynthesis.getVoices(); const voiceKey = store.get("ivana.replyVoice", ""); utterance.voice = voices.find(v => `${v.name}|${v.lang}` === voiceKey) || null; speechSynthesis.speak(utterance); }
     if (user && cloudReady && conversationId) {
       try { await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:answer}); }
       catch (err) { status("Reply generated, but cloud sync failed: " + err.message, true); }
