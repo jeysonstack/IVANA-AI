@@ -7,6 +7,10 @@ const store = {
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
 };
 let user = null, conversationId = null, messages = [], tasks = [], memories = [];
+function cleanMessages(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter(item => item && (item.role === "user" || item.role === "assistant") && !item.pending && typeof (item.content ?? item.text) === "string" && String(item.content ?? item.text).trim().length > 0).slice(-100);
+}
 let ownerPanelOpen = false;
 let cloudReady = false;
 let aiEngine = null, aiLoading = false;
@@ -38,13 +42,13 @@ function renderAccount() {
   $("account-status").textContent = user ? "Owner account connected. Private data syncs to this account." : ownerPanelOpen ? "Owner sign-in is optional. Close this panel to continue as a guest." : "Guest mode is active. Sign in only to access your private workspace.";
 }
 function persistMessages() {
+  messages = cleanMessages(messages);
   if (user && cloudReady) store.set(`ivana.owner.${user.id}.messages`, messages);
-  else if (!user) store.set("ivana.guest.messages", messages);
 }
 function persistTasks() { if (user) store.set(`ivana.owner.${user.id}.tasks`, tasks); }
 function resetToGuest() {
   user = null; cloudReady = false; conversationId = null;
-  messages = store.get("ivana.guest.messages", []); tasks = []; memories = []; ownerPanelOpen = false;
+  messages = cleanMessages(store.get("ivana.guest.messages", [])); tasks = []; memories = []; ownerPanelOpen = false;
   $("memory-input").value = ""; renderAccount(); renderMessages(); renderTasks();
 }
 $("owner-access").addEventListener("click", () => { ownerPanelOpen = true; renderAccount(); });
@@ -89,7 +93,7 @@ async function loadCloud() {
   cloudReady = false; conversationId = null; messages = []; tasks = []; memories = [];
   renderAccount(); renderMessages(); renderTasks();
   const data = await invoke({op:"bootstrap"});
-  messages = data.messages || []; tasks = data.tasks || []; memories = data.memories || [];
+  messages = cleanMessages(data.messages || []); tasks = data.tasks || []; memories = data.memories || [];
   const conversations = data.conversations || [];
   if (conversations.length) conversationId = conversations[0].id;
   else conversationId = (await invoke({op:"conversation_create",title:"My first conversation"})).conversation.id;
