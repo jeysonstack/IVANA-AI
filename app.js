@@ -34,6 +34,7 @@ function renderAccount() {
   $("account-signed-in").classList.toggle("hidden", !user);
   document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !user || !cloudReady));
   $("account-email").textContent = user?.email || "";
+  $("owner-access").textContent = user ? "Account" : "Sign In";
   $("account-status").textContent = user ? "Owner account connected. Private data syncs to this account." : ownerPanelOpen ? "Owner sign-in is optional. Close this panel to continue as a guest." : "Guest mode is active. Sign in only to access your private workspace.";
 }
 function persistMessages() {
