@@ -167,38 +167,45 @@ $("enable-ai").addEventListener("click", async () => {
     $("enable-ai").disabled = false;
   } finally { aiLoading = false; }
 });
-$("chat-form").addEventListener("submit", async e => {
-  e.preventDefault(); const content = $("message-input").value.trim(); if (!content) return;
-  const item = {role:"user",content}; messages.push(item); persistMessages(); renderMessages(); $("message-input").value = "";
-  if (user && cloudReady && conversationId) {
-    try { await invoke({op:"message_create",conversation_id:conversationId,role:"user",content}); }
-    catch (err) { status("Your message is on this device, but sync failed: " + err.message, true); }
-  }
-  if (!aiEngine) {
-    $("ai-status").textContent = user && cloudReady ? "Your message is saved to your private account. Enable on-device AI above to generate a reply." : "Your message is only in this temporary guest session. Enable on-device AI above to generate a reply.";
-    return;
-  }
-  const submit = $("chat-form").querySelector(".send-button"); submit.disabled = true;
-  $("ai-status").textContent = "IVANA is thinking on this device…";
-  try {
-    const history = messages.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof (m.content ?? m.text) === "string").slice(-12).map(m => ({role:m.role,content:m.content ?? m.text}));
-    const result = await aiEngine.chat.completions.create({
-      messages: [{role:"system",content:"You are IVANA, a helpful, careful personal assistant. Be clear, practical, respectful and concise. Do not claim to have performed actions you have not performed. If unsure, say so."}, ...history],
-      temperature: 0.7,
-      max_tokens: 512
-    });
-    const answer = result.choices?.[0]?.message?.content?.trim() || "I couldn't produce a response. Please try again.";
-    messages.push({role:"assistant",content:answer}); persistMessages(); renderMessages();
-    if (speakReplies && "speechSynthesis" in window) { speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(answer); utterance.lang = navigator.language || "en-US"; utterance.rate = replyRate; utterance.pitch = replyPitch; const voices = speechSynthesis.getVoices(); const voiceKey = store.get("ivana.replyVoice", ""); utterance.voice = voices.find(v => `${v.name}|${v.lang}` === voiceKey) || null; speechSynthesis.speak(utterance); }
-    if (user && cloudReady && conversationId) {
-      try { await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:answer}); }
-      catch (err) { status("Reply generated, but cloud sync failed: " + err.message, true); }
-    }
-    $("ai-status").textContent = "Reply generated locally on this device.";
-  } catch (err) {
-    $("ai-status").textContent = "The local AI could not answer: " + (err?.message || "Please try again.");
-  } finally { submit.disabled = false; }
-});
+
+let generationActive=false,stopRequested=false;
+function inlineMarkdown(parent,value){
+ const t=String(value??""),re=/(\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*|_[^_\n]+_|\x60[^\x60]+\x60)/g;let pos=0,m;
+ while((m=re.exec(t))){if(m.index>pos)parent.append(document.createTextNode(t.slice(pos,m.index)));const x=m[0],strong=x.startsWith("**")||x.startsWith("__"),code=x.charCodeAt(0)===96,n=document.createElement(strong?"strong":code?"code":"em");n.textContent=x.slice(strong||code?2:1,strong||code?-2:-1);parent.append(n);pos=m.index+x.length;}
+ if(pos<t.length)parent.append(document.createTextNode(t.slice(pos)));
+}
+function renderMarkdown(parent,value){
+ const lines=String(value??"").replace(/\r\n?/g,"\n").split("\n");let para=[],list=null,code=[],inside=false;
+ const fp=()=>{if(para.length){const p=document.createElement("p");inlineMarkdown(p,para.join(" "));parent.append(p);para=[];}},fl=()=>{if(list){parent.append(list);list=null;}};
+ for(const line of lines){if(line.trim().startsWith(String.fromCharCode(96).repeat(3))){fp();fl();if(inside){const pre=document.createElement("pre"),c=document.createElement("code");c.textContent=code.join("\n");pre.append(c);parent.append(pre);code=[];inside=false;}else inside=true;continue;}
+ if(inside){code.push(line);continue;}const h=line.match(/^(#{1,3})\s+(.+)$/),b=line.match(/^\s*[-*]\s+(.+)$/),n=line.match(/^\s*\d+[.)]\s+(.+)$/);
+ if(h){fp();fl();const e=document.createElement("h"+h[1].length);inlineMarkdown(e,h[2]);parent.append(e);}else if(b||n){fp();const tag=b?"ul":"ol";if(!list||list.tagName.toLowerCase()!==tag){fl();list=document.createElement(tag);}const li=document.createElement("li");inlineMarkdown(li,(b||n)[1]);list.append(li);}else if(!line.trim()){fp();fl();}else{fl();para.push(line.trim());}}
+ if(inside){const pre=document.createElement("pre"),c=document.createElement("code");c.textContent=code.join("\n");pre.append(c);parent.append(pre);}fp();fl();
+}
+function renderMessages(){
+ const root=$("messages");root.replaceChildren();const list=messages.length?messages:[{role:"assistant",content:"Hi! I'm IVANA. You can try me without creating an account. Enable on-device AI to generate replies; voice replies are optional."}];
+ list.forEach((item,i)=>{const el=document.createElement("article");el.className="message "+(item.role==="user"?"user":"assistant");const label=document.createElement("span");label.className="speaker";label.textContent=item.role==="user"?"YOU":"IVANA";const body=document.createElement("div");body.className="message-content";renderMarkdown(body,item.content??item.text);el.append(label,body);
+ if(item.role==="assistant"&&messages.length&&!item.pending){const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.className="quiet-button";copy.textContent="Copy";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(String(item.content??item.text??""));status("Reply copied.");}catch{status("Copy isn't available in this browser.",true);}});actions.append(copy);
+ if(i===messages.length-1&&!generationActive){const again=document.createElement("button");again.type="button";again.className="quiet-button";again.textContent="Regenerate";again.addEventListener("click",regenerateLast);actions.append(again);}el.append(actions);}root.append(el);});root.scrollTop=root.scrollHeight;
+}
+function setGenerating(v){generationActive=v;$("chat-form").querySelector(".send-button").disabled=v;$("stop-generation").classList.toggle("hidden",!v);}
+function speakAnswer(answer){if(!speakReplies||!("speechSynthesis"in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(answer);u.lang=navigator.language||"en-US";u.rate=replyRate;u.pitch=replyPitch;const vs=speechSynthesis.getVoices(),key=store.get("ivana.replyVoice","");u.voice=vs.find(v=>v.name+"|"+v.lang===key)||null;speechSynthesis.speak(u);}
+async function generateReply(){
+ if(!aiEngine){$("ai-status").textContent="Enable on-device AI above to generate a reply. Your message is saved on this device.";return;}
+ setGenerating(true);stopRequested=false;$("ai-status").textContent="IVANA is thinking on this device…";const assistant={role:"assistant",content:"",pending:true};messages.push(assistant);renderMessages();
+ try{
+  const history=messages.filter(m=>!m.pending&&(m.role==="user"||m.role==="assistant")&&typeof(m.content??m.text)==="string").slice(-12).map(m=>({role:m.role,content:m.content??m.text}));
+  const stream=await aiEngine.chat.completions.create({messages:[{role:"system",content:"You are IVANA, a helpful, careful personal assistant. Be clear, practical, respectful and concise. Do not claim to have performed actions you have not performed. If unsure, say so."},...history],temperature:0.7,max_tokens:512,stream:true});
+  let answer="";for await(const chunk of stream){if(stopRequested)break;answer+=chunk.choices?.[0]?.delta?.content||"";assistant.content=answer;renderMessages();}
+  if(stopRequested){assistant.content=answer?answer+"\n\n[Generation stopped]":"Generation stopped.";$("ai-status").textContent="Generation stopped.";}else if(!answer.trim()){assistant.content="I couldn't produce a response. Please try again.";$("ai-status").textContent="No response was returned. You can retry.";}else{$("ai-status").textContent="Reply generated locally on this device.";speakAnswer(answer);}
+  delete assistant.pending;persistMessages();renderMessages();if(user&&cloudReady&&conversationId&&answer.trim()){try{await invoke({op:"message_create",conversation_id:conversationId,role:"assistant",content:assistant.content});}catch(err){status("Reply generated, but cloud sync failed: "+err.message,true);}}
+ }catch(err){messages.pop();persistMessages();renderMessages();$("ai-status").textContent="The local AI couldn't finish: "+(err?.message||"Please try again.");}finally{setGenerating(false);}
+}
+async function regenerateLast(){if(generationActive)return;if(!messages.some(m=>m.role==="user")){$("ai-status").textContent="There isn't a message to regenerate yet.";return;}while(messages.length&&messages[messages.length-1].role==="assistant")messages.pop();persistMessages();renderMessages();await generateReply();}
+$("stop-generation").addEventListener("click",()=>{stopRequested=true;try{aiEngine?.interruptGenerate?.();}catch{}$("ai-status").textContent="Stopping generation…";});
+$("export-chat").addEventListener("click",()=>{const data=messages.map(m=>(m.role==="user"?"You":"IVANA")+":\n"+String(m.content??m.text??"")).join("\n\n");const blob=new Blob([data],{type:"text/plain;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="ivana-conversation.txt";a.click();URL.revokeObjectURL(url);});
+$("chat-form").addEventListener("submit",async e=>{e.preventDefault();if(generationActive)return;const content=$("message-input").value.trim();if(!content)return;messages.push({role:"user",content});persistMessages();renderMessages();$("message-input").value="";
+ if(user&&cloudReady&&conversationId){try{await invoke({op:"message_create",conversation_id:conversationId,role:"user",content});}catch(err){status("Your message is on this device, but sync failed: "+err.message,true);}}await generateReply();});
 $("task-form").addEventListener("submit", async e => {
   e.preventDefault(); if (!user || !cloudReady) { status("Sign in to use private tasks.", true); return; } const title = $("task-input").value.trim(); if (!title) return;
   let task = {title,status:"open",done:false};
