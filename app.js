@@ -203,11 +203,11 @@ async function generateReply(){
  if(!aiEngine){
   const latest=messages.slice().reverse().find(item=>item.role==="user");
   const prompt=String(latest?.content??latest?.text??"").trim();
-  const isGreeting=/^(hi|hello|hey|hiya|good morning|good afternoon|good evening|howdy)[.!?,\\s]*$/i.test(prompt);
+  const isGreeting=/^(hi|hello|hey|hiya|good morning|good afternoon|good evening|howdy)[.!?,\s]*$/i.test(prompt);
   const reply={
    role:"assistant",
    content:isGreeting
-    ? "Hi! I'm IVANA. How are you? What would you like to work on today?\\n\\nFor more detailed, open-ended answers, tap “Enable on-device AI” below to prepare the AI on this device."
+    ? "Hi! I'm IVANA. How are you? What would you like to work on today?\n\nFor more detailed, open-ended answers, tap “Enable on-device AI” below to prepare the AI on this device."
     : "I received your message, but my AI engine isn't running yet. Tap “Enable on-device AI” below to prepare it. The first setup requires a large download and a compatible device/browser."
   };
   messages.push(reply);persistMessages();renderMessages();
