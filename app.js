@@ -27,7 +27,7 @@ function status(message, error = false) {
   if (el) { el.textContent = message; el.dataset.error = String(error); }
 }
 function renderAccount() {
-  $("guest-panel").classList.toggle("hidden", !!user || ownerPanelOpen);
+  $("guest-panel").classList.add("hidden");
   $("account-form").classList.toggle("hidden", !!user || !ownerPanelOpen);
   $("account-signed-in").classList.toggle("hidden", !user);
   document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !user));
