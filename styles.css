@@ -4,3 +4,5 @@
 .voice-toggle{display:inline-flex;align-items:center;gap:7px;font-size:.85rem;color:var(--muted)}.voice-toggle input{accent-color:var(--accent)}
 
 .voice-controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.voice-choice{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-size:.85rem}.voice-choice select{max-width:220px;background:#1b2433;color:inherit;border:1px solid #39465b;border-radius:8px;padding:6px}
+
+.guest-panel{display:flex;align-items:center;justify-content:space-between;gap:14px}.guest-panel strong{font-size:13px}.guest-panel p{margin:3px 0 0;font-size:12px}.guest-panel .quiet-button{flex:0 0 auto}@media(max-width:650px){.guest-panel{align-items:stretch;flex-direction:column}.guest-panel .quiet-button{width:100%}}
