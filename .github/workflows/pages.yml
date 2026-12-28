@@ -19,6 +19,32 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Node.js for validation
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate application JavaScript
+        run: node --check app.js
+      - name: Validate required interface controls
+        run: |
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          class IDs(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = set()
+              def handle_starttag(self, tag, attrs):
+                  for key, value in attrs:
+                      if key == "id":
+                          self.ids.add(value)
+          parser = IDs()
+          parser.feed(open("index.html", encoding="utf-8").read())
+          required = {"messages", "chat-form", "message-input", "stop-generation", "export-chat", "enable-ai", "reply-rate", "reply-pitch"}
+          missing = required - parser.ids
+          if missing:
+              raise SystemExit("Missing required controls: " + ", ".join(sorted(missing)))
+          print("Interface control check passed.")
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload site
